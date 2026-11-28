@@ -2,7 +2,19 @@ const prisma = require("../../config/db")
 
 // 1.Thêm 1 sản phẩm mới(kèm 1 phân loại và 1 ảnh ban đầu)
 const createProduct = async (data) => {
-    const { name, description, categoryId, isReturnable, initialVariant } = data
+    const { 
+        name, 
+        description, 
+        categoryId, 
+        isReturnable, 
+        glbUrl, 
+        usdzUrl, 
+        arPlacement, 
+        widthCm, 
+        heightCm, 
+        depthCm, 
+        initialVariant 
+    } = data
 
     // Kiểm tra danh mục tồn tại
     const category = await prisma.category.findUnique({
@@ -21,6 +33,12 @@ const createProduct = async (data) => {
             description,
             categoryId,
             isReturnable: isReturnable ?? false,
+            glbUrl: glbUrl || null,
+            usdzUrl: usdzUrl || null,
+            arPlacement: arPlacement || 'floor',
+            widthCm: widthCm ?? null,
+            heightCm: heightCm ?? null,
+            depthCm: depthCm ?? null,
             variants: {
                 create: {
                     variantName: initialVariant.variantName,
@@ -231,7 +249,10 @@ const getProducts = async (query) => {
         limit,
         total,
         totalPages: Math.ceil(total / limit),
-        products
+        products: products.map(p => ({
+            ...p,
+            has3D: Boolean(p.glbUrl)
+        }))
     }
 }
 
@@ -247,6 +268,12 @@ const getProductDetail = async (productId) => {
             name: true,
             description: true,
             isReturnable: true,
+            glbUrl: true,
+            usdzUrl: true,
+            arPlacement: true,
+            widthCm: true,
+            heightCm: true,
+            depthCm: true,
             category: {
                 select: { id: true, name: true }
             },
@@ -297,6 +324,18 @@ const getProductDetail = async (productId) => {
 
     return {
         ...product,
+        glbUrl: product.glbUrl || null,
+        usdzUrl: product.usdzUrl || null,
+        webarUrl: process.env.WEBAR_BASE_URL || null,
+        arPlacement: product.arPlacement || 'floor',
+        dimensions: (product.widthCm && product.heightCm)
+            ? {
+                width: product.widthCm,
+                height: product.heightCm,
+                depth: product.depthCm || product.widthCm,
+            }
+            : null,
+        has3D: Boolean(product.glbUrl),
         reviewsCount: reviewStats._count?.id || 0,
         rating: reviewStats._avg?.rating ? Number(reviewStats._avg.rating.toFixed(1)) : 0,
         soldCount: soldStats._sum?.quantity || 0
@@ -356,7 +395,10 @@ const getProductsForAdmin = async (query) => {
         limit,
         total,
         totalPages: Math.ceil(total / limit),
-        products
+        products: products.map(p => ({
+            ...p,
+            has3D: Boolean(p.glbUrl)
+        }))
     }
 }
 

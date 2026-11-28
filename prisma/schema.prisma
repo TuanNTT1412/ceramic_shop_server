@@ -77,6 +77,15 @@ model Product {
   description String?
   isActive    Boolean   @default(true) // true = Đang bán, false = Ẩn
   isReturnable Boolean  @default(false) // true = Hỗ trợ trả hàng & AI, false = Không áp dụng đổi trả
+
+  // Bổ sung cho 3D & WebAR
+  glbUrl      String?   // Link file .glb (Android / WebGL 3D)
+  usdzUrl     String?   // Link file .usdz dự phòng (iOS AR Quick Look)
+  arPlacement String?   @default("floor") // "floor" (đặt bàn/sàn) | "wall" (treo tường)
+  widthCm     Float?    // Chiều rộng thực tế (cm)
+  heightCm    Float?    // Chiều cao thực tế (cm)
+  depthCm     Float?    // Chiều sâu thực tế (cm)
+
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

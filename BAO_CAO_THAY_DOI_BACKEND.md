@@ -16,6 +16,7 @@
 | **#06** | Chiều 20/11/2026 (17:00) | `Chưa commit` | `src/modules/order/order.service.js` | Đồng bộ vòng đời tồn kho (Inventory Atomic Management): Khóa chặn bán khống (Oversold Protection), tự động trừ kho nguyên tử (`decrement`) trong transaction khi đặt hàng và hoàn trả tồn kho (`increment`) khi khách hàng hoặc quản trị viên hủy đơn. | Đã triển khai & xác thực |
 | **#07** | Chiều 20/11/2026 (16:16) | `Chưa commit` | `scripts/sync_cloudinary_vases.js` | Đồng bộ 21 bình gốm thật từ Cloudinary, chuẩn hóa ảnh góc trước (`front.jpg`) làm cover, tịnh tiến mã B1-B21, nạp cờ `isReturnable = false`. | Đã triển khai & xác thực |
 | **#08** | Đêm 22/11/2026 (22:05) | `Chưa commit` | `src/modules/order/order.service.js` | Đồng bộ trường `isReturnable` của sản phẩm vào quan hệ `orderDetails` trong 4 hàm truy vấn (`getAllOrders`, `getOrderDetail`, `getMyOrders`, `getMyOrderDetail`), khắc phục lỗi UI cho phép bấm đổi trả tác phẩm không hỗ trợ đổi trả. | Đã triển khai & xác thực |
+| **#09** | Sáng 28/11/2026 (12:10) | `98e4713` | `prisma/schema.prisma`<br>`.env`<br>`src/modules/product/product.validation.js`<br>`src/modules/product/product.service.js` | Mở rộng trường 3D & WebAR (`glbUrl`, `usdzUrl`, `arPlacement`, `widthCm`, `heightCm`, `depthCm`), hỗ trợ `has3D` ở storefront, trả URL WebAR sạch tương thích ghép nối URL với Frontend, cập nhật an toàn bằng `prisma db push`. | Đã triển khai & xác thực |
 
 ---
 
@@ -311,6 +312,86 @@ orderDetails: {
 #### C. Hiệu quả đạt được
 - Dữ liệu đơn hàng phản ánh chính xác trạng thái hỗ trợ đổi trả của từng dòng sản phẩm.
 - Frontend có đủ dữ liệu để ẩn nút "Yêu cầu trả hàng" với các đơn không có sản phẩm đổi trả, và khóa lựa chọn sản phẩm trên form tạo ticket đổi trả.
+
+---
+
+### 2.9. ĐỢT #09: MỞ RỘNG MÔ HÌNH 3D & KHÔNG GIAN THỰC TẾ ẢO WEBAR (3D / AR INTEGRATION)
+* **Thời điểm triển khai:** 12:10 28/11/2026
+* **Mã commit:** `98e4713`
+* **Files ảnh hưởng:** 
+  - `prisma/schema.prisma`
+  - `.env`
+  - `src/modules/product/product.validation.js`
+  - `src/modules/product/product.service.js`
+* **Scripts kiểm thử:** `scratch/test_3d_webar_api.py`
+
+#### A. Bối cảnh & Yêu cầu nghiệp vụ
+1. Cung cấp trải nghiệm xem mô hình 3D tương tác và thực tế tăng cường (WebAR) cho các tác phẩm gốm sứ thủ công trên web (qua `@google/model-viewer` và máy chủ WebAR).
+2. Lưu trữ đầy đủ kích thước vật lý thực tế của sản phẩm (chiều rộng `widthCm`, chiều cao `heightCm`, chiều sâu `depthCm`) để WebAR dựng tỷ lệ kích thước thực tế chuẩn (scale 1:1) trong không gian phòng khách/bàn trà.
+3. Hỗ trợ trường `usdzUrl` dự phòng tối ưu cho hệ điều hành iOS Quick Look bên cạnh mô hình tiêu chuẩn `.glb`.
+4. Trả về cờ `has3D: boolean` trong danh sách sản phẩm giúp Storefront hiển thị huy hiệu "3D / AR" nổi bật.
+
+#### B. Các giải pháp kỹ thuật triển khai
+
+1. **Cơ sở dữ liệu & Đồng bộ Schema an toàn (`prisma/schema.prisma`):**
+   - Bổ sung 6 trường mới vào model `Product`:
+     ```prisma
+     // Bổ sung cho 3D & WebAR
+     glbUrl      String?   // Link file .glb trên Cloudflare R2 / WebAR server
+     usdzUrl     String?   // Link file .usdz tối ưu iOS Quick Look
+     arPlacement String?   @default("floor") // "floor" (sàn/bàn) | "wall" (treo tường)
+     widthCm     Float?    // Chiều rộng thực tế (cm), VD: 18.0
+     heightCm    Float?    // Chiều cao thực tế (cm), VD: 30.5
+     depthCm     Float?    // Chiều sâu thực tế (cm), VD: 18.0
+     ```
+   - **Quy trình triển khai:** Tuyệt đối KHÔNG dùng `prisma migrate dev` do thư mục migration của server dừng lại ở phiên bản cũ và dễ dẫn đến Schema Drift xóa sạch dữ liệu. Sử dụng nghiêm ngặt:
+     `npx prisma db push` + `npx prisma generate` (bảo toàn 100% dữ liệu 21 bình gốm sứ thật).
+
+2. **Cấu hình môi trường (`.env`):**
+   - Thiết lập `WEBAR_BASE_URL=https://webar.ceramicshop.vn`.
+   - **Quy ước URL sạch:** Không thêm dấu `?` ở cuối `WEBAR_BASE_URL` để tương thích tuyệt đối với mã nguồn Frontend (`ProductDetailPage.jsx`) vốn đang tự động ghép nối:
+     `${product.webarUrl}?productId=${product?.id}`
+     (Triệt tiêu hoàn toàn lỗi cú pháp 2 dấu `?` gây hỏng URL WebAR).
+
+3. **Cập nhật Validation (`src/modules/product/product.validation.js`):**
+   - Cho phép nhận các trường 3D & kích thước trong `createProductSchema` và `updateProductSchema`:
+     - `glbUrl`, `usdzUrl`: URL hợp lệ, optional/nullable.
+     - `arPlacement`: Enum `['floor', 'wall']`, mặc định `'floor'`.
+     - `widthCm`, `heightCm`, `depthCm`: Số thực dương, optional/nullable.
+
+4. **Cập nhật Logic tầng Dịch vụ (`src/modules/product/product.service.js`):**
+   - `createProduct`: Lưu nhận đủ các trường 3D/AR khi tạo mới sản phẩm.
+   - `updateProduct`: Cho phép cập nhật linh hoạt các trường 3D/AR qua API quản trị viên.
+   - `getProducts` & `getProductsForAdmin`: Bổ sung cờ `has3D: Boolean(product.glbUrl)` cho từng phần tử sản phẩm trong danh sách.
+   - `getProductDetail`: Trích xuất đầy đủ các trường 3D và cấu trúc `dimensions`:
+     ```javascript
+     return {
+       ...product,
+       glbUrl: product.glbUrl || null,
+       usdzUrl: product.usdzUrl || null,
+       webarUrl: process.env.WEBAR_BASE_URL || null,
+       arPlacement: product.arPlacement || 'floor',
+       dimensions: (product.widthCm && product.heightCm)
+         ? {
+             width: product.widthCm,
+             height: product.heightCm,
+             depth: product.depthCm || product.widthCm,
+           }
+         : null,
+       has3D: Boolean(product.glbUrl),
+       // ... các thống kê reviewsCount, rating, soldCount giữ nguyên
+     };
+     ```
+
+#### C. Kết quả kiểm thử tự động
+- Đã chạy kịch bản kiểm thử tích hợp 3D/WebAR chuyên biệt (`scratch/test_3d_webar_api.py`):
+  1. Storefront `GET /api/v1/products`: Trả về đúng 21 sản phẩm, bình [B1] hiển thị `has3D = true`, các bình chưa nạp mô hình hiển thị `has3D = false`.
+  2. Chi tiết sản phẩm `GET /api/v1/products/:id` (B1): Trả về `glbUrl`, `usdzUrl`, `webarUrl` sạch, `arPlacement: "floor"`, `dimensions: { width: 18, height: 30.5, depth: 18 }`.
+  3. Ghép nối URL WebAR: Thử nghiệm ghép chuỗi theo logic Frontend `${webarUrl}?productId=${id}` $\rightarrow$ Tạo thành công URL chuẩn xác duy nhất 1 dấu `?`: `https://webar.ceramicshop.vn?productId=7dad53fc-eeea-4320-89db-e793892e91b4`.
+  4. Quản trị viên cập nhật 3D `PATCH /api/v1/products/:id`: Admin đăng nhập, cập nhật kích thước và mô hình 3D thành công; gọi lại chi tiết và danh sách quản trị viên xác nhận phản ánh tức thời.
+- Chạy lại toàn bộ bộ kiểm thử hồi quy:
+  - `scratch/test_inventory_atomic.py`: **4/4 PASSED (100%)**
+  - `scratch/test_all_core_apis.py`: **29/29 PASSED (100%)**
 
 ---
 

@@ -17,6 +17,7 @@
 | **#07** | Chiều 20/11/2026 (16:16) | `Chưa commit` | `scripts/sync_cloudinary_vases.js` | Đồng bộ 21 bình gốm thật từ Cloudinary, chuẩn hóa ảnh góc trước (`front.jpg`) làm cover, tịnh tiến mã B1-B21, nạp cờ `isReturnable = false`. | Đã triển khai & xác thực |
 | **#08** | Đêm 22/11/2026 (22:05) | `Chưa commit` | `src/modules/order/order.service.js` | Đồng bộ trường `isReturnable` của sản phẩm vào quan hệ `orderDetails` trong 4 hàm truy vấn (`getAllOrders`, `getOrderDetail`, `getMyOrders`, `getMyOrderDetail`), khắc phục lỗi UI cho phép bấm đổi trả tác phẩm không hỗ trợ đổi trả. | Đã triển khai & xác thực |
 | **#09** | Sáng 28/11/2026 (12:10) | `98e4713` | `prisma/schema.prisma`<br>`.env`<br>`src/modules/product/product.validation.js`<br>`src/modules/product/product.service.js` | Mở rộng trường 3D & WebAR (`glbUrl`, `usdzUrl`, `arPlacement`, `widthCm`, `heightCm`, `depthCm`), hỗ trợ `has3D` ở storefront, trả URL WebAR sạch tương thích ghép nối URL với Frontend, cập nhật an toàn bằng `prisma db push`. | Đã triển khai & xác thực |
+| **#10** | Đêm 28/11/2026 (22:30) | `8aaa090` | `src/modules/return/return.service.js` | Chuẩn hóa điều kiện kiểm tra phiếu đổi trả đang xử lý (Phương án 1): Cho phép khách tạo lại phiếu mới nếu phiếu cũ đã bị từ chối (`REJECTED`) hoặc tự hủy; chỉ chặn khi có phiếu thực sự đang chạy (`DRAFT_INSPECTING`, `TICKET_SUBMITTED`) hoặc đã được phê duyệt hoàn tiền (`APPROVED`). | Đã triển khai & xác thực |
 
 ---
 
@@ -392,6 +393,56 @@ orderDetails: {
 - Chạy lại toàn bộ bộ kiểm thử hồi quy:
   - `scratch/test_inventory_atomic.py`: **4/4 PASSED (100%)**
   - `scratch/test_all_core_apis.py`: **29/29 PASSED (100%)**
+
+---
+
+### 2.10. ĐỢT #10: CHUẨN HÓA VÒNG ĐỜI VÀ ĐIỀU KIỆN TẠO PHIẾU ĐỔI TRẢ (RETURN REQUEST LIFECYCLE FIX)
+* **Thời điểm triển khai:** 22:30 28/11/2026
+* **Mã commit:** `8aaa090`
+* **File ảnh hưởng:** `src/modules/return/return.service.js`
+* **Script kiểm thử:** `scratch/test_return_recreate.py`
+
+#### A. Bối cảnh & Hiện trạng sự cố
+- Khi khách hàng truy cập đơn hàng đã giao thành công để tạo yêu cầu đổi trả cho một sản phẩm từng bị shop từ chối trước đó (`REJECTED`), hệ thống chặn lại và hiển thị thông báo lỗi mâu thuẫn:
+  `"Sản phẩm này đã có yêu cầu trả hàng đang xử lý (Mã: RET-20261128-1028)"`
+- Trong khi đó, trên danh sách phiếu của khách, mã `RET-20261128-1028` đã có trạng thái rõ ràng là **"Đã từ chối" (REJECTED)**.
+- **Nguyên nhân kỹ thuật:** Trong hàm `initiateReturn` và `getEligibleItemsForReturn`, điều kiện kiểm tra phiếu trùng đang dùng:
+  `status: { notIn: [ReturnStatus.CANCELLED_BY_CUSTOMER] }`
+  Logic này vô tình gộp cả trạng thái `REJECTED` (shop từ chối) và `APPROVED` (đã duyệt hoàn tất) vào diện "đang xử lý", khiến khách hàng không thể nộp lại yêu cầu hay bổ sung hình ảnh giám định mới.
+
+#### B. Giải pháp kỹ thuật triển khai (Theo Phương án 1 thống nhất)
+1. **Trong hàm `initiateReturn`:**
+   - Thay đổi điều kiện lọc trạng thái hoạt động:
+     ```javascript
+     const existingActiveReturn = await prisma.returnRequest.findFirst({
+       where: {
+         orderDetailId,
+         status: {
+           in: [
+             ReturnStatus.DRAFT_INSPECTING,
+             ReturnStatus.TICKET_SUBMITTED,
+             ReturnStatus.APPROVED,
+           ],
+         },
+       },
+       orderBy: { createdAt: "desc" },
+     });
+     ```
+   - **Tách thông điệp lỗi rõ ràng:**
+     + Nếu phiếu ở trạng thái `APPROVED`: Thông báo `"Sản phẩm này đã được phê duyệt đổi trả / hoàn tiền thành công (Mã: ...)"`.
+     + Nếu phiếu ở trạng thái `DRAFT_INSPECTING` hoặc `TICKET_SUBMITTED`: Thông báo `"Sản phẩm này đã có yêu cầu trả hàng đang xử lý (Mã: ...)"`.
+     + Nếu phiếu trước đó là `REJECTED` hoặc `CANCELLED_BY_CUSTOMER`: Cho phép tạo phiếu mới thành công (`HTTP 201 Created`), cấp mã `RET-` mới và session chụp ảnh QR mới.
+2. **Trong hàm `getEligibleItemsForReturn`:**
+   - Kiểm tra tương ứng: Một sản phẩm được coi là đủ điều kiện nộp yêu cầu đổi trả nếu không tồn tại phiếu nào đang có trạng thái thuộc `[DRAFT_INSPECTING, TICKET_SUBMITTED, APPROVED]`.
+
+#### C. Kết quả kiểm thử tự động
+- Đã chạy kịch bản chuyên biệt `scratch/test_return_recreate.py`:
+  1. Sản phẩm [B21] trong đơn `ORD-1795878401871` từng có phiếu `RET-20261128-1028` (REJECTED).
+  2. Khách nộp yêu cầu mới $\rightarrow$ **HTTP 201 Created**, tạo thành công phiếu `RET-` mới ở trạng thái `DRAFT_INSPECTING`.
+  3. Cố tình nộp tiếp lần thứ 3 khi phiếu đang xử lý $\rightarrow$ **HTTP 400 Bad Request** chặn đúng với thông báo "đang xử lý".
+  4. Staff duyệt phiếu (APPROVED) $\rightarrow$ Cố tình nộp tiếp $\rightarrow$ **HTTP 400 Bad Request** chặn đúng với thông báo "đã được phê duyệt đổi trả / hoàn tiền thành công".
+  - **Kết quả:** **100% PASSED**.
+- Kiểm thử hồi quy toàn diện 29 API cốt lõi (`scratch/test_all_core_apis.py`): **29/29 PASSED (100%)**.
 
 ---
 

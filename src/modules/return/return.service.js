@@ -58,11 +58,16 @@ const getEligibleItemsForReturn = async (customerId) => {
         continue;
       }
 
-      const activeReturn = detail.returnRequests.find(
-        (req) => req.status !== ReturnStatus.CANCELLED_BY_CUSTOMER
+      // Một mặt hàng đủ điều kiện nếu chưa có phiếu đang xử lý hoặc chưa được duyệt hoàn tiền
+      const activeOrApprovedReturn = detail.returnRequests.find((req) =>
+        [
+          ReturnStatus.DRAFT_INSPECTING,
+          ReturnStatus.TICKET_SUBMITTED,
+          ReturnStatus.APPROVED,
+        ].includes(req.status)
       );
 
-      if (!activeReturn) {
+      if (!activeOrApprovedReturn) {
         eligibleItems.push({
           orderId: order.id,
           orderCode: order.orderCode,
@@ -137,15 +142,22 @@ const initiateReturn = async (customerId, data) => {
     where: {
       orderDetailId,
       status: {
-        notIn: [ReturnStatus.CANCELLED_BY_CUSTOMER],
+        in: [
+          ReturnStatus.DRAFT_INSPECTING,
+          ReturnStatus.TICKET_SUBMITTED,
+          ReturnStatus.APPROVED,
+        ],
       },
     },
+    orderBy: { createdAt: "desc" },
   });
 
   if (existingActiveReturn) {
-    const error = new Error(
-      `Sản phẩm này đã có yêu cầu trả hàng đang xử lý (Mã: ${existingActiveReturn.returnCode})`
-    );
+    let errorMsg = `Sản phẩm này đã có yêu cầu trả hàng đang xử lý (Mã: ${existingActiveReturn.returnCode})`;
+    if (existingActiveReturn.status === ReturnStatus.APPROVED) {
+      errorMsg = `Sản phẩm này đã được phê duyệt đổi trả / hoàn tiền thành công (Mã: ${existingActiveReturn.returnCode})`;
+    }
+    const error = new Error(errorMsg);
     error.status = 400;
     throw error;
   }

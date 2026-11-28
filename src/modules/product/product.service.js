@@ -8,8 +8,6 @@ const createProduct = async (data) => {
         categoryId, 
         isReturnable, 
         glbUrl, 
-        usdzUrl, 
-        arPlacement, 
         widthCm, 
         heightCm, 
         depthCm, 
@@ -34,8 +32,6 @@ const createProduct = async (data) => {
             categoryId,
             isReturnable: isReturnable ?? false,
             glbUrl: glbUrl || null,
-            usdzUrl: usdzUrl || null,
-            arPlacement: arPlacement || 'floor',
             widthCm: widthCm ?? null,
             heightCm: heightCm ?? null,
             depthCm: depthCm ?? null,
@@ -269,8 +265,6 @@ const getProductDetail = async (productId) => {
             description: true,
             isReturnable: true,
             glbUrl: true,
-            usdzUrl: true,
-            arPlacement: true,
             widthCm: true,
             heightCm: true,
             depthCm: true,
@@ -325,9 +319,7 @@ const getProductDetail = async (productId) => {
     return {
         ...product,
         glbUrl: product.glbUrl || null,
-        usdzUrl: product.usdzUrl || null,
         webarUrl: process.env.WEBAR_BASE_URL || null,
-        arPlacement: product.arPlacement || 'floor',
         dimensions: (product.widthCm && product.heightCm)
             ? {
                 width: product.widthCm,

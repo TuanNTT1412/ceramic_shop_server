@@ -17,7 +17,8 @@
 | **#07** | Chiều 20/11/2026 (16:16) | `Chưa commit` | `scripts/sync_cloudinary_vases.js` | Đồng bộ 21 bình gốm thật từ Cloudinary, chuẩn hóa ảnh góc trước (`front.jpg`) làm cover, tịnh tiến mã B1-B21, nạp cờ `isReturnable = false`. | Đã triển khai & xác thực |
 | **#08** | Đêm 22/11/2026 (22:05) | `Chưa commit` | `src/modules/order/order.service.js` | Đồng bộ trường `isReturnable` của sản phẩm vào quan hệ `orderDetails` trong 4 hàm truy vấn (`getAllOrders`, `getOrderDetail`, `getMyOrders`, `getMyOrderDetail`), khắc phục lỗi UI cho phép bấm đổi trả tác phẩm không hỗ trợ đổi trả. | Đã triển khai & xác thực |
 | **#09** | Sáng 28/11/2026 (12:10) | `98e4713` | `prisma/schema.prisma`<br>`.env`<br>`src/modules/product/product.validation.js`<br>`src/modules/product/product.service.js` | Mở rộng trường 3D & WebAR (`glbUrl`, `usdzUrl`, `arPlacement`, `widthCm`, `heightCm`, `depthCm`), hỗ trợ `has3D` ở storefront, trả URL WebAR sạch tương thích ghép nối URL với Frontend, cập nhật an toàn bằng `prisma db push`. | Đã triển khai & xác thực |
-| **#10** | Đêm 28/11/2026 (22:30) | `8aaa090` | `src/modules/return/return.service.js` | Chuẩn hóa điều kiện kiểm tra phiếu đổi trả đang xử lý (Phương án 1): Cho phép khách tạo lại phiếu mới nếu phiếu cũ đã bị từ chối (`REJECTED`) hoặc tự hủy; chỉ chặn khi có phiếu thực sự đang chạy (`DRAFT_INSPECTING`, `TICKET_SUBMITTED`) hoặc đã được phê duyệt hoàn tiền (`APPROVED`). | Đã triển khai & xác thực |
+| **#10** | Đêm 28/11/2026 (22:30) | `8b01e26` | `src/modules/return/return.service.js` | Chuẩn hóa điều kiện kiểm tra phiếu đổi trả đang xử lý (Phương án 1): Cho phép khách tạo lại phiếu mới nếu phiếu cũ đã bị từ chối (`REJECTED`) hoặc tự hủy; chỉ chặn khi có phiếu thực sự đang chạy (`DRAFT_INSPECTING`, `TICKET_SUBMITTED`) hoặc đã được phê duyệt hoàn tiền (`APPROVED`). | Đã triển khai & xác thực |
+| **#11** | Đêm 28/11/2026 (22:50) | `a738820` | `prisma/schema.prisma`<br>`src/modules/product/product.validation.js`<br>`src/modules/product/product.service.js` | Tinh gọn cấu trúc 3D/WebAR: Loại bỏ 2 trường dư thừa `usdzUrl` (iOS Safari tự convert từ .glb) và `arPlacement` (100% bình gốm đều đặt bàn/sàn `floor`), đồng bộ gỡ bỏ ở Database, Validation, Service và Frontend Admin. | Đã triển khai & xác thực |
 
 ---
 
@@ -443,6 +444,42 @@ orderDetails: {
   4. Staff duyệt phiếu (APPROVED) $\rightarrow$ Cố tình nộp tiếp $\rightarrow$ **HTTP 400 Bad Request** chặn đúng với thông báo "đã được phê duyệt đổi trả / hoàn tiền thành công".
   - **Kết quả:** **100% PASSED**.
 - Kiểm thử hồi quy toàn diện 29 API cốt lõi (`scratch/test_all_core_apis.py`): **29/29 PASSED (100%)**.
+
+---
+
+### 2.11. ĐỢT #11: TINH GỌN CẤU TRÚC 3D/WEBAR (LOẠI BỎ `usdzUrl` VÀ `arPlacement`)
+* **Thời điểm triển khai:** 22:50 28/11/2026
+* **Mã commit:** `a738820`
+* **Files ảnh hưởng:** 
+  - `prisma/schema.prisma`
+  - `src/modules/product/product.validation.js`
+  - `src/modules/product/product.service.js`
+  - `ceramic_shop_client/src/pages/admin/AdminProductsPage.jsx`
+* **Scripts kiểm thử:** `scratch/test_3d_webar_api.py`
+
+#### A. Bối cảnh & Lý do tinh gọn
+1. **Đối với `usdzUrl`:** Cả Frontend lẫn WebAR server đều không dùng đến trường này. Khi người dùng mở AR trên thiết bị iOS (iPhone/iPad), thư viện `@google/model-viewer` đã có cơ chế tự động chuyển đổi từ file `.glb` sang Quick Look trực tiếp trên trình duyệt Safari mà không cần file `.usdz`. Cột `usdzUrl` trong database là dư thừa.
+2. **Đối với `arPlacement`:** Toàn bộ 21 tác phẩm trong hệ thống hiện tại đều là bình gốm, lộc bình nghệ thuật đặt bàn hoặc đặt sàn (100% thuộc dạng `floor`). Phía Frontend (`ProductDetailPage.jsx`) đã có fallback mặc định an toàn `ar-placement={product.arPlacement || 'floor'}`. Do đó, việc duy trì cột `arPlacement` trong DB và ô chọn trên form Admin là không cần thiết.
+
+#### B. Các giải pháp kỹ thuật triển khai
+1. **Cơ sở dữ liệu & Prisma Schema:**
+   - Xóa `usdzUrl` và `arPlacement` khỏi model `Product` trong `prisma/schema.prisma`.
+   - Chạy `npx prisma db push --accept-data-loss` để drop 2 cột dư thừa khỏi PostgreSQL và `npx prisma generate` để cập nhật Prisma Client.
+2. **Validation (`product.validation.js`):**
+   - Loại bỏ `usdzUrl` và `arPlacement` khỏi `createProductSchema` và `updateProductSchema`.
+3. **Service (`product.service.js`):**
+   - Gỡ bỏ `usdzUrl` và `arPlacement` trong `createProduct` và mệnh đề `select` / đối tượng trả về của `getProductDetail`.
+4. **Frontend Admin (`AdminProductsPage.jsx`):**
+   - Gỡ bỏ state `productFormArPlacement`, xóa dropdown chọn `Vị trí đặt AR` trên modal thêm/sửa sản phẩm, chuyển layout nhóm kích thước sang grid 3 cột gọn gàng (Rộng × Cao × Sâu cm).
+
+#### C. Kết quả kiểm thử tự động
+- Đã chạy kịch bản kiểm thử 3D tinh gọn (`scratch/test_3d_webar_api.py`):
+  1. `GET /products`: Storefront trả về đầy đủ 21 bình, `has3D` phản ánh chính xác (`true` cho bình có `glbUrl`).
+  2. `GET /products/:id`: Trả về `glbUrl`, `webarUrl`, `dimensions: { width, height, depth }` chuẩn xác, hoàn toàn sạch cột `usdzUrl` và `arPlacement`.
+  3. Ghép nối URL WebAR: `${webarUrl}?productId=${id}` tiếp tục hoạt động hoàn hảo với duy nhất 1 dấu `?`.
+  4. Admin cập nhật mô hình 3D và kích thước qua `PATCH /products/:id` thành công.
+  - **Kết quả:** **100% PASSED**.
+- Toàn bộ suite hồi quy 29 Core APIs (`scratch/test_all_core_apis.py`): **29/29 PASSED**.
 
 ---
 

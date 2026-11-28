@@ -7,8 +7,6 @@ const createProductSchema = z.object({
     categoryId: z.string().uuid('ID danh mục không hợp lệ'),
     isReturnable: z.boolean().optional(),
     glbUrl: z.string().url('URL file 3D không hợp lệ').optional().nullable(),
-    usdzUrl: z.string().url('URL file USDZ không hợp lệ').optional().nullable(),
-    arPlacement: z.enum(['floor', 'wall']).optional().default('floor'),
     widthCm: z.number().positive('Chiều rộng phải là số dương').optional().nullable(),
     heightCm: z.number().positive('Chiều cao phải là số dương').optional().nullable(),
     depthCm: z.number().positive('Chiều sâu phải là số dương').optional().nullable(),
@@ -32,8 +30,6 @@ const updateProductSchema = z.object({
     isActive: z.boolean().optional(),
     isReturnable: z.boolean().optional(),
     glbUrl: z.string().url('URL file 3D không hợp lệ').optional().nullable(),
-    usdzUrl: z.string().url('URL file USDZ không hợp lệ').optional().nullable(),
-    arPlacement: z.enum(['floor', 'wall']).optional(),
     widthCm: z.number().positive('Chiều rộng phải là số dương').optional().nullable(),
     heightCm: z.number().positive('Chiều cao phải là số dương').optional().nullable(),
     depthCm: z.number().positive('Chiều sâu phải là số dương').optional().nullable()

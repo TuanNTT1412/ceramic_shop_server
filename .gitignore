@@ -19,3 +19,6 @@ build/
 .cursor/
 .agents/
 .devin/
+
+# CodeGraph
+.codegraph/

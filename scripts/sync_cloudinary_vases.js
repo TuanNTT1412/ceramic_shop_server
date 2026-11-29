@@ -4,7 +4,7 @@
  * 1. Tự động sao lưu dữ liệu cũ (Orders, Products, v.v.) ra file JSON dự phòng.
  * 2. Làm sạch (clean) dữ liệu mock cũ trong Database theo đúng ràng buộc quan hệ.
  * 3. Quét 21 bình thực tế từ Cloudinary velll47x.
- * 4. Tịnh tiến thứ tự số B (B1..B17 giữ nguyên, B19->B18, B20->B19, B21->B20, B22->B21).
+ * 4. Giữ nguyên mã Bxx trực tiếp theo tên folder gốc Cloudinary (B1..B17, B19..B22), không dịch lùi dây chuyền.
  * 5. Tự sinh thông tin sản phẩm gốm sứ chân thực, giá cả, tồn kho, cờ isReturnable = false.
  * 6. Đặt ảnh front.jpg làm ảnh đại diện chính (isPrimary: true) và lưu các ảnh góc/chi tiết khác.
  */
@@ -127,25 +127,25 @@ const VASE_METADATA = {
     price: 1550000,
     stock: 16
   },
-  18: {
+  19: {
     name: "Bình Hoa Gốm Phủ Men Rạn Chỉ Đen Dáng Bầu Dục",
     desc: "Men rạn nứt tự nhiên đi chỉ đen tinh tế, dáng bầu dục hiện đại phù hợp bàn làm việc hoặc kệ sách.",
     price: 620000,
     stock: 35
   },
-  19: {
+  20: {
     name: "Bình Gốm Sứ Dáng Trứng Men Ngọc Lục Bảo",
     desc: "Thân bình hình trứng tròn đầy đặn chứa chan sinh khí, sắc xanh lục bảo bóng như ngọc quý.",
     price: 890000,
     stock: 28
   },
-  20: {
+  21: {
     name: "Bình Lộc Men Khử Nung Luyện Cao Cấp",
     desc: "Dòng men khử tạp chất ở 1320 độ C cho cốt sứ đanh chắc như chuông, vân men sâu hút ánh nhìn.",
     price: 1280000,
     stock: 20
   },
-  21: {
+  22: {
     name: "Bình Hoa Men Hỏa Biến Vũ Trụ Ngàn Sao",
     desc: "Nước men hỏa biến đốm sao lấp lánh như dải ngân hà, dáng cao bề thế cắm hoa đại hoặc trưng bày độc bản.",
     price: 1420000,
@@ -295,15 +295,18 @@ async function main() {
     'B19', 'B20', 'B21', 'B22'
   ];
 
-  console.log("📦 [5/6] Đang tịnh tiến thứ tự số B (B1..B21) và nạp vào DB...");
+  console.log("📦 [5/6] Đang parse mã Bxx trực tiếp từ tên folder Cloudinary và nạp vào DB...");
 
   const createdProducts = [];
 
   for (let i = 0; i < cloudinarySourceKeys.length; i++) {
     const origKey = cloudinarySourceKeys[i];
-    const newSeq = i + 1; // 1 to 21
-    const newSku = `B${newSeq}`;
-    const meta = VASE_METADATA[newSeq];
+    const numMatch = origKey.match(/^B(\d+)$/i);
+    if (!numMatch) continue;
+    const seqNum = parseInt(numMatch[1], 10);
+    const newSku = `B${seqNum}`;
+    const meta = VASE_METADATA[seqNum];
+    if (!meta) continue;
     const assets = grouped[origKey] || [];
 
     // Tìm ảnh 4_angles
@@ -357,6 +360,7 @@ async function main() {
         description: `${meta.desc} (Mã định danh gốc: ${origKey})`,
         isActive: true,
         isReturnable: false, // Theo đúng chỉ đạo của user: false hết
+        aiProductCode: newSku,
         variants: {
           create: {
             variantName: "Tiêu chuẩn - Dáng nguyên bản",

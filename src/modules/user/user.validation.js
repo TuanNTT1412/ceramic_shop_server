@@ -24,4 +24,18 @@ const updateUserAddressSchema = z.object({
     isDefault: z.boolean().optional()
 });
 
-module.exports = { updateUserSchema, changePasswordSchema, createUserAddressSchema, updateUserAddressSchema };
+// ==========================================
+// DÀNH CHO ADMIN
+// ==========================================
+const updateUserStatusSchema = z.object({
+    isActive: z.boolean({ required_error: 'Trạng thái isActive là bắt buộc' }),
+});
+
+
+module.exports = {
+    updateUserSchema,
+    changePasswordSchema,
+    createUserAddressSchema,
+    updateUserAddressSchema,
+    updateUserStatusSchema,
+};

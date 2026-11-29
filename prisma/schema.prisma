@@ -31,6 +31,8 @@ model User {
   addresses     UserAddress[]
   orders        Order[]
   cart          Cart?
+  reviews       Review[]
+  returnRequests ReturnRequest[]
 }
 
 model RefreshToken {
@@ -74,11 +76,20 @@ model Product {
   name        String
   description String?
   isActive    Boolean   @default(true) // true = Đang bán, false = Ẩn
+  isReturnable Boolean  @default(false) // true = Hỗ trợ trả hàng & AI, false = Không áp dụng đổi trả
+
+  // Bổ sung cho 3D & WebAR
+  glbUrl      String?   // Link file .glb (Android / iOS / WebGL 3D)
+  widthCm     Float?    // Chiều rộng thực tế (cm)
+  heightCm    Float?    // Chiều cao thực tế (cm)
+  depthCm     Float?    // Chiều sâu thực tế (cm)
+
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   variants     ProductVariant[]
   orderDetails OrderDetail[]
+  reviews      Review[]
 }
 
 model ProductVariant {
@@ -165,8 +176,12 @@ model Order {
   
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
+  shippedAt        DateTime?         // Thời điểm bàn giao bưu tá xuất kho
+  completedAt      DateTime?         // Thời điểm giao thành công hoặc khách nhận tại quầy
+  canceledAt       DateTime?         // Thời điểm hủy đơn
 
   orderDetails     OrderDetail[]
+  returnRequests ReturnRequest[]
 }
 
 model OrderDetail {
@@ -186,6 +201,9 @@ model OrderDetail {
   unitPrice      Int
   quantity       Int
   subTotal       Int
+
+  review         Review?
+  returnRequests ReturnRequest[]
 }
 
 // ==========================================
@@ -214,3 +232,144 @@ model CartItem {
   // ĐỀ XUẤT THÊM: Chống trùng lặp sản phẩm trong cùng 1 giỏ hàng
   @@unique([cartId, variantId]) 
 }
+
+// ==========================================
+// 5. ĐÁNH GIÁ SẢN PHẨM (REVIEW)
+// ==========================================
+model Review {
+  id            String      @id @default(uuid())
+
+  userId        String
+  user          User        @relation(fields: [userId], references: [id])
+
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  orderDetailId String      @unique
+  orderDetail   OrderDetail @relation(fields: [orderDetailId], references: [id])
+
+  rating        Int
+  comment       String?     @db.Text
+  images        String[]
+  adminReply    String?     @db.Text
+  replyAt       DateTime?
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+// ==========================================
+// 6. QUẢN LÝ TRẢ HÀNG & KIỂM ĐỊNH (RETURN & INSPECTION)
+// ==========================================
+
+enum ReturnStatus {
+  DRAFT_INSPECTING       // Khách đang quét QR chụp ảnh & AI tính toán
+  CANCELLED_BY_CUSTOMER  // Khách xem mức AI xong bấm Không đồng ý (Dừng lại)
+  TICKET_SUBMITTED       // Khách Đồng ý -> Đã nộp ticket cho shop
+  APPROVED               // Nhân viên duyệt chấp thuận hoàn tiền
+  REJECTED               // Nhân viên từ chối yêu cầu
+//   WAITING_FOR_PICKUP     // Chờ shipper qua lấy hàng
+//   WAREHOUSE_INSPECTING   // Hàng về kho, nhân viên đang kiểm tra thực tế
+//   RETURNING_TO_CUSTOMER  // Khách không chịu kết quả kho -> Shop gửi trả bình lại cho khách
+//   ITEM_RETURNED_TO_CUSTOMER // Khách đã nhận lại bình -> Đóng ticket
+//   AWAITING_REFUND        // Đạt kiểm định kho, chờ shop chuyển tiền
+//   COMPLETED              // Đã chuyển tiền & upload bill thành công
+//   REJECTED               // Shop từ chối thẳng
+}
+
+enum ReturnReason {
+  DAMAGED_IN_TRANSIT     // Vỡ/nứt khi nhận hàng
+  DEFECTIVE_PRODUCT      // Lỗi men, nứt lò nung
+  WRONG_ITEM             // Shop giao sai mẫu
+  NOT_AS_DESCRIBED       // Không đúng mô tả
+  OTHER                  // Lý do khác
+}
+
+// enum CustomerFinalDecision {
+//   ACCEPT_REFUND          // Đồng ý nhận tiền hoàn
+//   RETRIEVE_ITEM          // Không đồng ý mức tiền, muốn nhận lại chiếc bình
+// }
+
+// 1. Hồ sơ yêu cầu trả hàng
+model ReturnRequest {
+  id                    String                 @id @default(uuid())
+  returnCode            String                 @unique // VD: "RET-20261028-001"
+  
+  orderId               String
+  order                 Order                  @relation(fields: [orderId], references: [id])
+  
+  customerId            String
+  customer              User                   @relation(fields: [customerId], references: [id])
+  
+  orderDetailId         String
+  orderDetail           OrderDetail            @relation(fields: [orderDetailId], references: [id])
+  
+  reason                ReturnReason
+  customerNote          String?                @db.Text
+  status                ReturnStatus           @default(DRAFT_INSPECTING)
+  
+  // Ghi vết kiểm toán khi nhân viên duyệt
+  reviewedBy            String?                // ID của Staff/Admin duyệt
+  reviewedAt            DateTime?              // Thời điểm duyệt
+  adminNote             String?   @db.Text     // Ghi chú duyệt hoặc lý do từ chối
+  
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  // Quan hệ 1-1 với các thực thể con
+  aiInspection          AiInspection?
+  refund                Refund?
+  // warehouseVerification WarehouseVerification?
+}
+
+// 2. Giám định AI ban đầu (Sinh ra khi khách quét QR & chụp ảnh xong)
+model AiInspection {
+  id                    String        @id @default(uuid())
+  returnRequestId       String        @unique
+  returnRequest         ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  
+  captureSessionId      String?
+  capturedImages        Json?         // { truoc: "url", sau: "url", trai: "url", phai: "url" }
+  
+  aiDetectedDamage      Boolean       @default(false)
+  aiDamageScore         Float         @default(0.0) // 0.0 -> 1.0 (VD: 0.85 = 85%)
+  aiDefectType          String?       // "CRACK_NECK", "CHIP_RIM"...
+  estimatedRefundAmount Int           @default(0)   // Số tiền AI đề xuất (VNĐ)
+  
+  customerAgreedWithAi  Boolean       // true = Khách đồng ý nộp ticket, false = Không đồng ý
+  customerRejectReason  String?       @db.Text
+  defectDetails         Json?         // Chi tiết các khuyết tật (tọa độ bbox, diện tích, confidence)
+  resultImages          Json?         // Ảnh kết quả khoanh vùng lỗi (_result.jpg)
+  
+  inspectedAt           DateTime      @default(now())
+}
+
+// 3. Kiểm định thực tế tại kho (CHỈ sinh ra khi hàng về đến kho shop)
+// model WarehouseVerification {
+//   id                    String                @id @default(uuid())
+//   returnRequestId       String                @unique
+//   returnRequest         ReturnRequest         @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+//   
+//   inspectorId           String                // ID nhân viên kho kiểm tra
+//   matchesAiImages       Boolean               // Hàng nhận về có đúng ảnh AI chụp không (chống tráo)
+//   warehouseNote         String?               @db.Text
+//   finalRefundOffer      Int                   // Mức tiền shop chốt sau khi soi bình
+//   
+//   customerFinalDecision CustomerFinalDecision? // ACCEPT_REFUND hoặc RETRIEVE_ITEM
+//   
+//   verifiedAt            DateTime              @default(now())
+// }
+// 
+// 4. Giao dịch hoàn tiền (Sinh ra khi nhân viên bấm APPROVED - Ghi vết dòng tiền âm)
+model Refund {
+  id                    String        @id @default(uuid())
+  returnRequestId       String        @unique
+  returnRequest         ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  
+  refundAmount          Int           // Số tiền thực tế shop hoàn trả
+  adminNote             String?       @db.Text // Ghi chú hoàn tiền
+  performedBy           String        // ID admin/staff duyệt hoàn
+  createdAt             DateTime      @default(now()) // Thời điểm ghi nhận dòng tiền âm
+}
+
+// tinh duong chim bay de 2 option shop lay hoac ben thu 3

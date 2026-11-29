@@ -79,10 +79,11 @@ model Product {
   isReturnable Boolean  @default(false) // true = Hỗ trợ trả hàng & AI, false = Không áp dụng đổi trả
 
   // Bổ sung cho 3D & WebAR
-  glbUrl      String?   // Link file .glb (Android / iOS / WebGL 3D)
-  widthCm     Float?    // Chiều rộng thực tế (cm)
-  heightCm    Float?    // Chiều cao thực tế (cm)
-  depthCm     Float?    // Chiều sâu thực tế (cm)
+  glbUrl        String?   // Link file .glb (Android / iOS / WebGL 3D)
+  aiProductCode String?   // Mã sản phẩm đối soát chuẩn với AI Server (VD: B1..B22)
+  widthCm       Float?    // Chiều rộng thực tế (cm)
+  heightCm      Float?    // Chiều cao thực tế (cm)
+  depthCm       Float?    // Chiều sâu thực tế (cm)
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt

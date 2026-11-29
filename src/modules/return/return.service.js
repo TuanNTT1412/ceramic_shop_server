@@ -58,10 +58,9 @@ const getEligibleItemsForReturn = async (customerId) => {
         continue;
       }
 
-      // Một mặt hàng đủ điều kiện nếu chưa có phiếu đang xử lý hoặc chưa được duyệt hoàn tiền
+      // Một mặt hàng đủ điều kiện nếu chưa có phiếu đã nộp hoặc chưa được duyệt hoàn tiền
       const activeOrApprovedReturn = detail.returnRequests.find((req) =>
         [
-          ReturnStatus.DRAFT_INSPECTING,
           ReturnStatus.TICKET_SUBMITTED,
           ReturnStatus.APPROVED,
         ].includes(req.status)
@@ -101,7 +100,12 @@ const initiateReturn = async (customerId, data) => {
         where: { id: orderDetailId },
         include: {
           product: {
-            select: { isReturnable: true, name: true },
+            select: { isReturnable: true, name: true, aiProductCode: true },
+          },
+          variant: {
+            include: {
+              images: { take: 1, orderBy: { displayOrder: "asc" } },
+            },
           },
         },
       },
@@ -143,7 +147,6 @@ const initiateReturn = async (customerId, data) => {
       orderDetailId,
       status: {
         in: [
-          ReturnStatus.DRAFT_INSPECTING,
           ReturnStatus.TICKET_SUBMITTED,
           ReturnStatus.APPROVED,
         ],
@@ -167,28 +170,76 @@ const initiateReturn = async (customerId, data) => {
   const returnCode = `RET-${todayStr}-${randomSuffix}`;
   const captureSessionId = `SESSION-${Date.now()}-${randomSuffix}`;
 
-  const newReturnRequest = await prisma.returnRequest.create({
-    data: {
-      returnCode,
-      orderId,
-      customerId: customerId || order.customerId,
+  const existingDraft = await prisma.returnRequest.findFirst({
+    where: {
       orderDetailId,
-      reason,
-      customerNote,
       status: ReturnStatus.DRAFT_INSPECTING,
     },
-    include: {
-      orderDetail: true,
-    },
+    orderBy: { createdAt: "desc" },
   });
 
+  const newReturnRequest = existingDraft
+    ? await prisma.$transaction(async (tx) => {
+        await tx.aiInspection.deleteMany({
+          where: { returnRequestId: existingDraft.id },
+        });
+        return await tx.returnRequest.update({
+          where: { id: existingDraft.id },
+          data: {
+            reason,
+            customerNote,
+          },
+          include: {
+            orderDetail: true,
+          },
+        });
+      })
+    : await prisma.returnRequest.create({
+        data: {
+          returnCode,
+          orderId,
+          customerId: customerId || order.customerId,
+          orderDetailId,
+          reason,
+          customerNote,
+          status: ReturnStatus.DRAFT_INSPECTING,
+        },
+        include: {
+          orderDetail: true,
+        },
+      });
+
   // Xác định mã sản phẩm để AI Server nạp đúng ảnh bóng mờ (ghost overlay: B1, B2...)
+  const primaryImgUrl = orderDetail.variant?.images?.[0]?.imageUrl || "";
+  const imgMatch = primaryImgUrl.match(/ceramic_shop\/products\/(B\d+)\//i);
   const codeMatch = orderDetail.product?.name?.match(/\b(B\d{1,2})\b/i);
   const productCode =
-    data.productCode || (codeMatch ? codeMatch[1].toUpperCase() : "B1");
+    data.productCode ||
+    orderDetail.product?.aiProductCode ||
+    (imgMatch ? imgMatch[1].toUpperCase() : null) ||
+    (codeMatch ? codeMatch[1].toUpperCase() : "B1");
 
-  // Ghép link tới giao diện chụp ảnh Mobile của AI Server
-  const aiBaseUrl = process.env.AI_CAPTURE_BASE_URL || "http://localhost:8000";
+  // Ghép link tới giao diện chụp ảnh Mobile của AI Server (ưu tiên hỏi trực tiếp /api/tunnel để tự đồng bộ subdomain)
+  let aiBaseUrl = process.env.AI_CAPTURE_BASE_URL || "http://localhost:8000";
+  try {
+    const aiInternalUrl =
+      process.env.AI_SERVER_INTERNAL_URL || "http://localhost:8000";
+    const tunnelRes = await fetch(`${aiInternalUrl}/api/tunnel`, {
+      signal: AbortSignal.timeout(1200),
+    });
+    if (tunnelRes.ok) {
+      const tunnelData = await tunnelRes.json();
+      if (
+        tunnelData?.public_url &&
+        /^https?:\/\//i.test(tunnelData.public_url)
+      ) {
+        aiBaseUrl = String(tunnelData.public_url).replace(/\/+$/, "");
+      }
+    }
+  } catch {
+    // Fallback về AI_CAPTURE_BASE_URL trong .env nếu AI Server chưa bật hoặc timeout
+  }
+  aiBaseUrl = aiBaseUrl.replace(/\/+$/, "");
   const captureUrl = `${aiBaseUrl}/capture/${captureSessionId}?returnId=${newReturnRequest.id}&productCode=${productCode}`;
 
   // Sinh mã QR Base64 Data URI để trả về cho Client hiển thị
@@ -453,7 +504,11 @@ const getAllReturns = async (query = {}) => {
   const { status, search } = query;
   const where = {};
 
-  if (status) where.status = status;
+  if (status) {
+    where.status = status;
+  } else {
+    where.status = { not: ReturnStatus.DRAFT_INSPECTING };
+  }
   if (search) {
     where.OR = [
       { returnCode: { contains: search, mode: "insensitive" } },

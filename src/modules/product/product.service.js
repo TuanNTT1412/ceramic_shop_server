@@ -8,6 +8,7 @@ const createProduct = async (data) => {
         categoryId, 
         isReturnable, 
         glbUrl, 
+        aiProductCode,
         widthCm, 
         heightCm, 
         depthCm, 
@@ -32,6 +33,7 @@ const createProduct = async (data) => {
             categoryId,
             isReturnable: isReturnable ?? false,
             glbUrl: glbUrl || null,
+            aiProductCode: aiProductCode || null,
             widthCm: widthCm ?? null,
             heightCm: heightCm ?? null,
             depthCm: depthCm ?? null,
@@ -265,6 +267,7 @@ const getProductDetail = async (productId) => {
             description: true,
             isReturnable: true,
             glbUrl: true,
+            aiProductCode: true,
             widthCm: true,
             heightCm: true,
             depthCm: true,
@@ -319,6 +322,7 @@ const getProductDetail = async (productId) => {
     return {
         ...product,
         glbUrl: product.glbUrl || null,
+        aiProductCode: product.aiProductCode || null,
         webarUrl: process.env.WEBAR_BASE_URL || null,
         dimensions: (product.widthCm && product.heightCm)
             ? {

@@ -19,17 +19,16 @@ app.use(morgan("dev", {
   skip: (req) => /^\/api(?:\/v1)?\/payments\/vnpay\/(?:return|ipn)\/?$/i.test(req.path),
 }));
 
-// Static files for Return Portal
-app.use("/return_portal", express.static(path.join(__dirname, "../public/return_portal")));
+// Static files
 app.use("/public", express.static(path.join(__dirname, "../public")));
 
 // Routes (Hỗ trợ cả /api/v1 và /api theo sơ đồ kiến trúc)
 app.use("/api/v1", apiRoutes);
 app.use("/api", apiRoutes);
 
-// Health check & Portal redirect
+// Health check
 app.get("/", (req, res) =>
-  res.json({ success: true, message: "Ceramic Shop Server running", return_portal: "/return_portal/" })
+  res.json({ success: true, message: "Ceramic Shop Server running" })
 );
 
 // Error handler

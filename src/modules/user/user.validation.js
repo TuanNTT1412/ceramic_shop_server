@@ -7,7 +7,6 @@ const updateUserSchema = z.object({
 
 const changePasswordSchema = z.object({
     currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
-    newPassword: z.string().min(6, 'Mật khẩu mới phải có ít nhất 6 ký tự'),
 });
 
 const createUserAddressSchema = z.object({

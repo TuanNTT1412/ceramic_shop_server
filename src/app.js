@@ -5,7 +5,7 @@ const morgan = require("morgan");
 const path = require("path");
 const errorHandler = require("./middlewares/error.middleware");
 const apiRoutes = require("./routes");
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
 const app = express();
 

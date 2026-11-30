@@ -22,3 +22,6 @@ backup_*.json
 .cursor/
 .agents/
 .devin/
+
+# CodeGraph
+.codegraph/

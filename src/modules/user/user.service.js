@@ -1,4 +1,3 @@
-const bcrypt = require('bcryptjs')
 const prisma = require('../../config/db')
 
 const getProfileUser = async (userId) => {
@@ -8,6 +7,7 @@ const getProfileUser = async (userId) => {
             id: true,
             name: true,
             email: true,
+            role: true,
             avatar: true,
             createdAt: true,
         }
@@ -28,40 +28,6 @@ const updateProfileUser = async (userId, data) => {
             avatar: true, 
             createdAt: true }
     });
-};
-
-const changePasswordUser = async (userId, currentPassword, newPassword) => {
-    const user = await prisma.user.findUnique({
-        where: { id: userId }
-    });
-
-    if (!user) {
-        const error = new Error('Người dùng không tồn tại');
-        error.status = 404;
-        throw error;
-    }
-
-    const isMatch = await bcrypt.compare(currentPassword, user.password);
-    if (!isMatch) {
-        const error = new Error('Mật khẩu hiện tại không chính xác');
-        error.status = 400;
-        throw error;
-    }
-
-    if (currentPassword === newPassword) {
-        const error = new Error('Mật khẩu mới phải khác mật khẩu hiện tại');
-        error.status = 400;
-        throw error;
-    }
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await prisma.user.update({
-        where: { id: userId },
-        data: { password: hashedPassword }
-    });
-
-    return true;
-
 };
 
 const getUserAddresses = async (userId) => {
@@ -368,7 +334,6 @@ module.exports = {
     // Customer
     getProfileUser,
     updateProfileUser,
-    changePasswordUser,
     getUserAddresses,
     createUserAddress,
     updateUserAddress,

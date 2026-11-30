@@ -24,15 +24,35 @@ model User {
   role          Role           @default(CUSTOMER)
   avatar        String?
   isActive      Boolean        @default(true) // true = Đang hoạt động, false = Bị khóa
+  emailVerified Boolean        @default(false)
+  sessionVersion Int           @default(0)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
   refreshTokens RefreshToken[]
+  accountActionTokens AccountActionToken[]
   addresses     UserAddress[]
   orders        Order[]
   cart          Cart?
   reviews       Review[]
   returnRequests ReturnRequest[]
+}
+
+enum AccountActionPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+  CHANGE_PASSWORD
+}
+
+model AccountActionToken {
+  userId       String
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose      AccountActionPurpose
+  tokenHash    String               @unique
+  createdAt    DateTime             @default(now())
+  expiresAt    DateTime
+
+  @@id([userId, purpose])
 }
 
 model RefreshToken {

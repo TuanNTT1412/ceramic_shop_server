@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const rateLimit = require('express-rate-limit');
 const userController = require('./user.controller');
 const validate = require('../../middlewares/validate.middleware');
 const {
@@ -26,7 +27,12 @@ router.patch('/admin/:id/status', adminAuth, validate(updateUserStatusSchema), u
 // ==========================================
 router.get('/profile', userController.getProfileUser);
 router.put('/profile', validate(updateUserSchema), userController.updateProfileUser);
-router.put('/change-password', validate(changePasswordSchema), userController.changePasswordUser);
+const passwordChangeLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 10,
+    message: { success: false, message: 'Quá nhiều yêu cầu đổi mật khẩu. Vui lòng thử lại sau.' },
+});
+router.put('/change-password', passwordChangeLimit, validate(changePasswordSchema), userController.changePasswordUser);
 router.get('/addresses', userController.getUserAddresses);
 router.post('/addresses', validate(createUserAddressSchema), userController.createUserAddress);
 router.put('/addresses/:id', validate(updateUserAddressSchema), userController.updateUserAddress);

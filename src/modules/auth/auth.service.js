@@ -1,111 +1,97 @@
-const bcrypt = require('bcryptjs')
-const jwt = require('jsonwebtoken')
-const prisma = require('../../config/db')
+const { randomUUID } = require('node:crypto');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const prisma = require('../../config/db');
+const { authError } = require('./auth.errors');
+const { issueAction, lockUser, VERIFY_EMAIL } = require('./account-action.service');
 
-const generateTokens = (userId, role) => {
-  const accessToken = jwt.sign(
-    { userId, role },
-    process.env.JWT_ACCESS_SECRET,
-    { expiresIn: process.env.JWT_ACCESS_EXPIRES }
-  )
-  const refreshToken = jwt.sign(
-    { userId },
-    process.env.JWT_REFRESH_SECRET,
-    { expiresIn: process.env.JWT_REFRESH_EXPIRES }
-  )
-  return { accessToken, refreshToken }
-}
+const invalidCredentials = () => authError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
+const invalidRefresh = () => authError(401, 'INVALID_REFRESH', 'Refresh token không hợp lệ hoặc đã hết hạn.');
+const duplicateEmail = () => authError(409, 'EMAIL_IN_USE', 'Email đã được sử dụng.');
+const publicUser = ({ id, name, email, role }) => ({ id, name, email, role });
 
-const register = async ({ name, email, password }) => {
-  const existing = await prisma.user.findUnique({ where: { email } })
-  if (existing) {
-    const error = new Error('Email đã được sử dụng')
-    error.status = 409
-    throw error
-  }
-
-  const hashed = await bcrypt.hash(password, 10)
-  const user = await prisma.user.create({
-    data: { name, email, password: hashed }
-  })
-
-  return { id: user.id, name: user.name, email: user.email, role: user.role }
-}
-
-const login = async ({ email, password }) => {
-  const user = await prisma.user.findUnique({ where: { email } })
-  if (!user) {
-    const error = new Error('Email hoặc mật khẩu không đúng')
-    error.status = 401
-    throw error
-  }
-
-  const isMatch = await bcrypt.compare(password, user.password)
-  if (!isMatch) {
-    const error = new Error('Email hoặc mật khẩu không đúng')
-    error.status = 401
-    throw error
-  }
-
+function checkAccount(user) {
   if (!user.isActive) {
-    const error = new Error('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên')
-    error.status = 403
-    throw error
+    throw authError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.');
   }
+  if (!user.emailVerified) {
+    throw authError(403, 'EMAIL_NOT_VERIFIED', 'Vui lòng xác thực địa chỉ email trước khi đăng nhập.');
+  }
+}
 
-  const { accessToken, refreshToken } = generateTokens(user.id, user.role)
-
-  // Lưu refresh token vào DB
-  await prisma.refreshToken.create({
+async function createSession(tx, user) {
+  const session = { userId: user.id, version: user.sessionVersion };
+  const accessToken = jwt.sign({ ...session, role: user.role }, process.env.JWT_ACCESS_SECRET, {
+    expiresIn: process.env.JWT_ACCESS_EXPIRES,
+  });
+  const refreshToken = jwt.sign(session, process.env.JWT_REFRESH_SECRET, {
+    expiresIn: process.env.JWT_REFRESH_EXPIRES,
+    jwtid: randomUUID(),
+  });
+  await tx.refreshToken.create({
     data: {
       token: refreshToken,
       userId: user.id,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    }
-  })
-
-  return {
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
-    accessToken,
-    refreshToken
-  }
+      expiresAt: new Date(jwt.decode(refreshToken).exp * 1000),
+    },
+  });
+  return { accessToken, refreshToken };
 }
 
-const refresh = async (token) => {
-  if (!token) {
-    const error = new Error('Không có refresh token')
-    error.status = 401
-    throw error
+async function register({ name, email, password }) {
+  if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) throw duplicateEmail();
+  const hashed = await bcrypt.hash(password, 10);
+  let user;
+  try {
+    user = await prisma.user.create({ data: { name, email, password: hashed } });
+  } catch (error) {
+    if (error.code === 'P2002') throw duplicateEmail();
+    throw error;
   }
 
-  const stored = await prisma.refreshToken.findUnique({ where: { token } })
-  if (!stored || stored.expiresAt < new Date()) {
-    const error = new Error('Refresh token không hợp lệ hoặc đã hết hạn')
-    error.status = 401
-    throw error
+  let emailSent = false;
+  try {
+    emailSent = await issueAction(user, VERIFY_EMAIL);
+  } catch {
+    console.warn('Registration email could not be sent');
   }
-
-  const payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET)
-  const user = await prisma.user.findUnique({ where: { id: payload.userId } })
-
-  const { accessToken, refreshToken: newRefreshToken } = generateTokens(user.id, user.role)
-
-  // Xóa token cũ, lưu token mới (Refresh Token Rotation)
-  await prisma.refreshToken.delete({ where: { token } })
-  await prisma.refreshToken.create({
-    data: {
-      token: newRefreshToken,
-      userId: user.id,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    }
-  })
-
-  return { accessToken, refreshToken: newRefreshToken }
+  return { ...publicUser(user), emailSent };
 }
 
-const logout = async (token) => {
-  if (!token) return
-  await prisma.refreshToken.deleteMany({ where: { token } })
+async function login({ email, password }) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || !(await bcrypt.compare(password, user.password))) throw invalidCredentials();
+  return prisma.$transaction(async (tx) => {
+    const current = await lockUser(tx, user.id);
+    if (!current || current.sessionVersion !== user.sessionVersion) throw invalidCredentials();
+    checkAccount(current);
+    const tokens = await createSession(tx, current);
+    return { user: publicUser(current), ...tokens };
+  });
 }
 
-module.exports = { register, login, refresh, logout }
+async function refresh(token) {
+  let payload;
+  try {
+    payload = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
+  } catch {
+    throw invalidRefresh();
+  }
+  if (typeof payload?.userId !== 'string') throw invalidRefresh();
+  return prisma.$transaction(async (tx) => {
+    const user = await lockUser(tx, payload.userId);
+    if (!user || (payload.version ?? 0) !== user.sessionVersion) throw invalidRefresh();
+    checkAccount(user);
+    const consumed = await tx.refreshToken.deleteMany({
+      where: { token, userId: user.id, expiresAt: { gt: new Date() } },
+    });
+    if (!consumed.count) throw invalidRefresh();
+    return createSession(tx, user);
+  });
+}
+
+async function logout(token) {
+  if (typeof token === 'string' && token) await prisma.refreshToken.deleteMany({ where: { token } });
+}
+
+module.exports = { register, login, refresh, logout };

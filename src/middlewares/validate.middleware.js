@@ -3,7 +3,7 @@ const validate = (schema) => (req, res, next) => {
   if (!result.success) {
     return res.status(400).json({
       success: false,
-      message: 'Validation error',
+      message: result.error.issues[0]?.message || 'Dữ liệu không hợp lệ',
       errors: result.error.issues.map(e => ({
         field: e.path[0],
         message: e.message

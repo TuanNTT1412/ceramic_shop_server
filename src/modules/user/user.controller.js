@@ -1,3 +1,4 @@
+const { requestPasswordChange } = require('../auth/account-action.service');
 const userService = require('./user.service');
 
 const getProfileUser = async (req, res, next) => {
@@ -20,8 +21,8 @@ const updateProfileUser = async (req, res, next) => {
 
 const changePasswordUser = async (req, res, next) => {
     try {
-        await userService.changePasswordUser(req.user.userId, req.body.currentPassword, req.body.newPassword);
-        res.json({ success: true, message: 'Mật khẩu đã được thay đổi thành công' });
+        await requestPasswordChange(req.user.userId, req.body.currentPassword);
+        res.status(202).json({ success: true, message: 'Đã gửi email xác nhận đổi mật khẩu.' });
     } catch (err) {
         next(err);
     }

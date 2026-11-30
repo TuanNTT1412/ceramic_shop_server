@@ -18,6 +18,7 @@ async function main() {
       name: "Nhân Viên Bán Hàng",
       password: hashedPassword,
       role: Role.STAFF,
+      emailVerified: true,
     },
   });
 
@@ -30,6 +31,7 @@ async function main() {
       name: "Quản Lý Cửa Hàng",
       password: hashedPassword,
       role: Role.ADMIN,
+      emailVerified: true,
     },
   });
 

@@ -63,18 +63,12 @@ const createOrder = async (req, res, next) => {
     // Ném xuống Service để xử lý tạo đơn, truyền payload sạch từ Zod (req.body)
     const order = await orderService.createOrder(customerId, req.body);
 
-    // Trả về kèm chuỗi giả lập link PayOS nếu phương thức là PAYOS
-    let checkoutUrl = null;
-    if (req.body.paymentMethod === "PAYOS") {
-      checkoutUrl = `https://pay.payos.vn/mock-checkout-link-${order.id}`;
-    }
-
     res.status(201).json({
       success: true,
       message: "Đặt hàng thành công",
       data: {
         order,
-        checkoutUrl,
+        checkoutUrl: null,
       },
     });
   } catch (error) {

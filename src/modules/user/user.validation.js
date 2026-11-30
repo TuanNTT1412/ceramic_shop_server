@@ -1,4 +1,5 @@
 const { z } = require('zod');
+const { vietnamesePhoneSchema } = require('../../utils/phone.util');
 
 const updateUserSchema = z.object({
     name: z.string().min(3, 'Tên người dùng phải có ít nhất 3 ký tự').optional(),
@@ -11,14 +12,14 @@ const changePasswordSchema = z.object({
 
 const createUserAddressSchema = z.object({
     receiverName: z.string().min(2, 'Tên người nhận phải có ít nhất 2 ký tự'),
-    receiverPhone: z.string().regex(/(84|0[3|5|7|8|9])+([0-9]{8})\b/, 'Số điện thoại không hợp lệ'),
+    receiverPhone: vietnamesePhoneSchema,
     addressDetail: z.string().min(5, 'Địa chỉ chi tiết phải có ít nhất 5 ký tự'),
     isDefault: z.boolean().optional()
 });
 
 const updateUserAddressSchema = z.object({
     receiverName: z.string().min(2, 'Tên người nhận phải có ít nhất 2 ký tự').optional(),
-    receiverPhone: z.string().regex(/(84|0[3|5|7|8|9])+([0-9]{8})\b/, 'Số điện thoại không hợp lệ').optional(),
+    receiverPhone: vietnamesePhoneSchema.optional(),
     addressDetail: z.string().min(5, 'Địa chỉ chi tiết phải có ít nhất 5 ký tự').optional(),
     isDefault: z.boolean().optional()
 });

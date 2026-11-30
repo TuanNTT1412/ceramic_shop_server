@@ -1,5 +1,6 @@
 const { z } = require("zod");
-const { OrderStatus, ShippingProvider, PaymentStatus, DeliveryType, PaymentMethod } = require("@prisma/client");
+const { OrderStatus, ShippingProvider, PaymentStatus, DeliveryType } = require("@prisma/client");
+const { vietnamesePhoneSchema } = require("../../utils/phone.util");
 
 // 1. Kiểm tra khi Cập nhật tiến độ đơn
 const updateOrderStatusSchema = z
@@ -47,12 +48,12 @@ const updatePaymentStatusSchema = z.object({
 const createOrderSchema = z
   .object({
     receiverName: z.string().min(1, "Vui lòng nhập tên người nhận"),
-    receiverPhone: z.string().min(9, "Số điện thoại không hợp lệ"),
+    receiverPhone: vietnamesePhoneSchema,
     deliveryType: z.nativeEnum(DeliveryType, {
       required_error: "Vui lòng chọn hình thức nhận hàng",
       invalid_type_error: "Hình thức nhận hàng không hợp lệ",
     }),
-    paymentMethod: z.nativeEnum(PaymentMethod, {
+    paymentMethod: z.enum(["COD", "VNPAY"], {
       required_error: "Vui lòng chọn phương thức thanh toán",
       invalid_type_error: "Phương thức thanh toán không hợp lệ",
     }),

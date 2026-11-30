@@ -5,6 +5,7 @@ const morgan = require("morgan");
 const path = require("path");
 const errorHandler = require("./middlewares/error.middleware");
 const apiRoutes = require("./routes");
+const { startVnpayExpiryWorker } = require("./modules/order/order-expiration.worker");
 require('dotenv').config({ quiet: true });
 
 const app = express();
@@ -14,7 +15,9 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
-app.use(morgan("dev"));
+app.use(morgan("dev", {
+  skip: (req) => /^\/api(?:\/v1)?\/payments\/vnpay\/(?:return|ipn)\/?$/i.test(req.path),
+}));
 
 // Static files for Return Portal
 app.use("/return_portal", express.static(path.join(__dirname, "../public/return_portal")));
@@ -33,4 +36,7 @@ app.get("/", (req, res) =>
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+const server = app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+  server.once('close', startVnpayExpiryWorker());
+});

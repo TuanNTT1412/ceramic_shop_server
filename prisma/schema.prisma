@@ -145,12 +145,25 @@ enum DeliveryType {
 
 enum PaymentMethod {
   COD
-  PAYOS
+  PAYOS // Legacy orders only
+  VNPAY
 }
 
 enum PaymentStatus {
   UNPAID
   PAID
+}
+
+enum PaymentProvider {
+  VNPAY
+}
+
+enum PaymentTransactionStatus {
+  PENDING_CONFIRMATION
+  SUCCEEDED
+  FAILED
+  CANCELED
+  EXPIRED
 }
 
 enum OrderStatus {
@@ -188,6 +201,8 @@ model Order {
   // Thanh toán & Trạng thái
   paymentMethod    PaymentMethod
   paymentStatus    PaymentStatus     @default(UNPAID)
+  paidAt           DateTime?
+  paymentExpiresAt DateTime?         // VNPay order deadline: createdAt + 30 minutes
   orderStatus      OrderStatus       @default(PENDING)
   
   // Vận chuyển (Nhân viên thao tác)
@@ -203,6 +218,31 @@ model Order {
 
   orderDetails     OrderDetail[]
   returnRequests ReturnRequest[]
+  paymentTransactions PaymentTransaction[]
+
+  @@index([paymentMethod, paymentStatus, paymentExpiresAt], map: "Order_payment_expiry_idx")
+}
+
+model PaymentTransaction {
+  id                        String                   @id @default(uuid())
+  orderId                   String
+  order                     Order                    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  provider                  PaymentProvider
+  reference                 String                   @unique @db.VarChar(100)
+  amount                    Int                      // VND; scale by 100 only when communicating with VNPay
+  status                    PaymentTransactionStatus @default(PENDING_CONFIRMATION)
+  providerTransactionId     String?                  @db.VarChar(15)
+  providerResponseCode      String?                  @db.VarChar(2)
+  providerTransactionStatus String?                  @db.VarChar(2)
+  bankCode                  String?                  @db.VarChar(20)
+  providerPaidAt            DateTime?
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
+  expiresAt                 DateTime
+
+  @@unique([provider, providerTransactionId], map: "PaymentTransaction_provider_transaction_key")
+  @@index([orderId, createdAt], map: "PaymentTransaction_order_history_idx")
+  @@index([status, expiresAt], map: "PaymentTransaction_status_expiry_idx")
 }
 
 model OrderDetail {

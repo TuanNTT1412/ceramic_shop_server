@@ -1,10 +1,19 @@
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const { randomBytes } = require("node:crypto");
+const prisma = require("../../config/db");
+const { orderError, assertDirectCancellation, lockOrder, cancelAndRestoreStock } = require("./order.persistence");
+const { reviewAttemptSelect, requiresReview } = require("../payment/payment-review");
+
+const reviewAttempts = { select: reviewAttemptSelect };
+
+function withPaymentReview({ paymentTransactions, ...order }, now) {
+  return { ...order, requiresReview: requiresReview(order, paymentTransactions, now) };
+}
 
 const getAllOrders = async () => {
   const orders = await prisma.order.findMany({
     orderBy: { createdAt: "desc" },
     include: {
+      paymentTransactions: reviewAttempts,
       customer: { select: { name: true, email: true } },
       orderDetails: {
         include: {
@@ -25,13 +34,15 @@ const getAllOrders = async () => {
     },
   });
 
-  return orders;
+  const now = new Date();
+  return orders.map(order => withPaymentReview(order, now));
 };
 
 const getOrderDetail = async (id) => {
   const order = await prisma.order.findUnique({
     where: { id },
     include: {
+      paymentTransactions: reviewAttempts,
       customer: { select: { name: true, email: true } },
       orderDetails: {
         include: {
@@ -58,80 +69,47 @@ const getOrderDetail = async (id) => {
     throw error;
   }
 
-  return order;
+  return withPaymentReview(order);
 };
 
 const updateOrderStatus = async (id, data) => {
-  // 1. Kéo đơn hàng lên trước để đối chiếu
-  const order = await getOrderDetail(id);
-
-  // Terminal state: Không cho phép đổi trạng thái nếu đơn đã COMPLETED hoặc CANCELED
-  if (order.orderStatus === "COMPLETED" || order.orderStatus === "CANCELED") {
-    const error = new Error(
-      `Đơn hàng đã ở trạng thái ${order.orderStatus === "COMPLETED" ? "Đã hoàn thành" : "Đã hủy"}, không thể thay đổi trạng thái nữa`
-    );
-    error.status = 400;
-    throw error;
-  }
-
-  // 2. Kiểm tra nghiệp vụ: READY_FOR_PICKUP chỉ dành cho đơn lấy tại cửa hàng
-  if (
-    data.orderStatus === "READY_FOR_PICKUP" &&
-    order.deliveryType !== "PICKUP"
-  ) {
-    const error = new Error(
-      "Trạng thái Chờ nhận tại cửa hàng chỉ áp dụng cho đơn PICKUP",
-    );
-    error.status = 400; // Bad Request
-    throw error;
-  }
-
-  // 3. Tự động gán mốc thời gian chuyển đổi tương ứng nếu chưa có
-  const updateData = { ...data };
-  if (data.orderStatus === "SHIPPING" && !order.shippedAt) {
-    updateData.shippedAt = new Date();
-  } else if (data.orderStatus === "COMPLETED") {
-    if (!order.completedAt) {
-      updateData.completedAt = new Date();
+  return prisma.$transaction(async tx => {
+    const order = await lockOrder(tx, id);
+    if (!order) throw orderError(404, "Không tìm thấy đơn hàng");
+    if (data.orderStatus === "CANCELED") {
+      assertDirectCancellation(order);
+      return cancelAndRestoreStock(tx, order, data.cancelReason);
     }
-    // Nghiệp vụ: Giao hàng thành công / nhận tại showroom -> Tự động đánh dấu PAID
-    updateData.paymentStatus = "PAID";
-  } else if (data.orderStatus === "CANCELED" && !order.canceledAt) {
-    updateData.canceledAt = new Date();
-  }
-
-  // 4. Hợp lệ thì tiến hành cập nhật DB
-  return await prisma.$transaction(async (tx) => {
-    const updatedOrder = await tx.order.update({
-      where: { id },
-      data: updateData,
-    });
-
-    // Nếu đơn hàng bị hủy (CANCELED), hoàn trả tồn kho nếu trước đó chưa ở trạng thái CANCELED
-    if (data.orderStatus === "CANCELED" && order.orderStatus !== "CANCELED") {
-      if (order.orderDetails && order.orderDetails.length > 0) {
-        for (const detail of order.orderDetails) {
-          if (detail.variantId) {
-            await tx.productVariant.update({
-              where: { id: detail.variantId },
-              data: {
-                stockQuantity: {
-                  increment: detail.quantity,
-                },
-              },
-            });
-          }
-        }
-      }
+    if (order.paymentMethod === "VNPAY" && order.paymentStatus !== "PAID") {
+      throw orderError(409, "Đơn VNPay chưa thanh toán.", "VNPAY_UNPAID");
+    }
+    if (["COMPLETED", "CANCELED"].includes(order.orderStatus)) {
+      throw orderError(400,
+        `Đơn hàng đã ở trạng thái ${order.orderStatus === "COMPLETED" ? "Đã hoàn thành" : "Đã hủy"}, không thể thay đổi trạng thái nữa`);
+    }
+    if (data.orderStatus === "READY_FOR_PICKUP" && order.deliveryType !== "PICKUP") {
+      throw orderError(400, "Trạng thái Chờ nhận tại cửa hàng chỉ áp dụng cho đơn PICKUP");
     }
 
-    return updatedOrder;
+    const { orderStatus, shippingProvider, trackingCode, cancelReason } = data;
+    const updateData = { orderStatus, shippingProvider, trackingCode, cancelReason };
+    if (data.orderStatus === "SHIPPING" && !order.shippedAt) updateData.shippedAt = new Date();
+    if (data.orderStatus === "COMPLETED") {
+      if (!order.completedAt) updateData.completedAt = new Date();
+      if (order.paymentMethod !== "VNPAY") updateData.paymentStatus = "PAID";
+    }
+    return tx.order.update({ where: { id }, data: updateData });
   });
 };
 
 const updatePaymentStatus = async (id, paymentStatus) => {
   // Kéo lên để đảm bảo ID có thật
-  await getOrderDetail(id);
+  const order = await getOrderDetail(id);
+  if (order.paymentMethod === "VNPAY") {
+    const error = new Error("Chỉ kết quả đã xác minh từ VNPay mới được cập nhật thanh toán.");
+    error.status = 409;
+    throw error;
+  }
 
   const updatedOrder = await prisma.order.update({
     where: { id },
@@ -146,15 +124,23 @@ const updatePaymentStatus = async (id, paymentStatus) => {
 // ==========================================
 
 const createOrder = async (customerId, data) => {
+  if (!["COD", "VNPAY"].includes(data.paymentMethod)) {
+    const error = new Error("Phương thức thanh toán không hợp lệ.");
+    error.status = 400;
+    throw error;
+  }
   // Dùng transaction để đảm bảo toàn vẹn dữ liệu: Tính tiền -> Tạo đơn -> Xóa giỏ hàng
   return await prisma.$transaction(async (tx) => {
     // 1. Kiểm tra giỏ hàng của user
+    const [cartLock] = await tx.$queryRaw`SELECT "id" FROM "Cart" WHERE "userId" = ${customerId} FOR UPDATE`;
+    if (!cartLock) throw orderError(400, "Giỏ hàng của bạn đang trống");
+    await tx.$queryRaw`SELECT "id" FROM "CartItem" WHERE "cartId" = ${cartLock.id} ORDER BY "id" FOR UPDATE`;
     const cart = await tx.cart.findUnique({
       where: { userId: customerId },
       include: {
         cartItems: {
           include: {
-            variant: { include: { product: true } },
+            variant: { include: { product: { select: { name: true } } } },
           },
         },
       },
@@ -207,9 +193,11 @@ const createOrder = async (customerId, data) => {
     totalAmount += shippingFee;
 
     // 3 & 4. Tạo Order và Snapshot vào OrderDetail
-    const orderCode = `ORD-${Date.now()}`;
-    // Nếu phương thức thanh toán là Online (PAYOS) thì ghi nhận PAID, còn lại (COD) là UNPAID
-    const initialPaymentStatus = data.paymentMethod === "PAYOS" ? "PAID" : "UNPAID";
+    const orderCode = `ORD-${Date.now()}-${randomBytes(6).toString("hex")}`;
+    const paymentStart = new Date();
+    const vnpayTiming = data.paymentMethod === "VNPAY"
+      ? { createdAt: paymentStart, paymentExpiresAt: new Date(paymentStart.getTime() + 30 * 60_000) }
+      : {};
     const newOrder = await tx.order.create({
       data: {
         orderCode: orderCode,
@@ -219,7 +207,8 @@ const createOrder = async (customerId, data) => {
         deliveryType: data.deliveryType,
         deliveryAddress: data.deliveryAddress,
         paymentMethod: data.paymentMethod,
-        paymentStatus: initialPaymentStatus,
+        paymentStatus: "UNPAID",
+        ...vnpayTiming,
         shippingFee: shippingFee,
         totalAmount: totalAmount,
         orderDetails: {
@@ -230,15 +219,16 @@ const createOrder = async (customerId, data) => {
     });
 
     // 5. Cập nhật giảm tồn kho cho từng biến thể một cách an toàn (Atomic decrement)
-    for (const item of cart.cartItems) {
-      await tx.productVariant.update({
-        where: { id: item.variantId },
+    for (const item of [...cart.cartItems].sort((a, b) => a.variantId.localeCompare(b.variantId))) {
+      const reserved = await tx.productVariant.updateMany({
+        where: { id: item.variantId, stockQuantity: { gte: item.quantity } },
         data: {
           stockQuantity: {
             decrement: item.quantity,
           },
         },
       });
+      if (!reserved.count) throw orderError(400, "Sản phẩm không còn đủ tồn kho.");
     }
 
     // 5. Tự động lưu địa chỉ giao hàng vào Sổ địa chỉ (UserAddress) nếu chưa tồn tại
@@ -274,7 +264,7 @@ const createOrder = async (customerId, data) => {
 
     // 6. Xóa sạch item trong giỏ hàng (giữ lại vỏ Cart)
     await tx.cartItem.deleteMany({
-      where: { cartId: cart.id },
+      where: { cartId: cart.id, id: { in: cart.cartItems.map(item => item.id) } },
     });
 
     // Trả về đơn hàng vừa tạo
@@ -390,44 +380,11 @@ const getMyOrderDetail = async (userId, orderId) => {
 };
 
 const cancelMyOrder = async (id, customerId) => {
-  const order = await getMyOrderDetail(customerId, id);
-
-  // Logic chặn: Tàm thời chỉ cho phép hủy khi đang PENDING tương lai có duyệt hủy đơn ở status khác
-  if (order.orderStatus !== "PENDING") {
-    const error = new Error(
-      "Bạn chỉ có thể hủy đơn hàng khi trạng thái là Chờ xác nhận (PENDING)",
-    );
-    error.status = 400;
-    throw error;
-  }
-
-  return await prisma.$transaction(async (tx) => {
-    const updatedOrder = await tx.order.update({
-      where: { id },
-      data: {
-        orderStatus: "CANCELED",
-        cancelReason: "Khách hàng tự hủy đơn",
-        canceledAt: new Date(),
-      },
-    });
-
-    // Cộng hoàn trả lại số lượng tồn kho tương ứng
-    if (order.orderDetails && order.orderDetails.length > 0) {
-      for (const detail of order.orderDetails) {
-        if (detail.variantId) {
-          await tx.productVariant.update({
-            where: { id: detail.variantId },
-            data: {
-              stockQuantity: {
-                increment: detail.quantity,
-              },
-            },
-          });
-        }
-      }
-    }
-
-    return updatedOrder;
+  return prisma.$transaction(async tx => {
+    const order = await lockOrder(tx, id);
+    if (!order || order.customerId !== customerId) throw orderError(404, "Không tìm thấy đơn hàng");
+    assertDirectCancellation(order);
+    return cancelAndRestoreStock(tx, order, "Khách hàng tự hủy đơn");
   });
 };
 

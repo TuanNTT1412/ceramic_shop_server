@@ -399,8 +399,10 @@ model AiInspection {
   
   customerAgreedWithAi  Boolean       // true = Khách đồng ý nộp ticket, false = Không đồng ý
   customerRejectReason  String?       @db.Text
-  defectDetails         Json?         // Chi tiết các khuyết tật (tọa độ bbox, diện tích, confidence)
-  resultImages          Json?         // Ảnh kết quả khoanh vùng lỗi (_result.jpg)
+  defectDetails         Json?         // Chi tiết các khuyết tật (tọa độ bbox, diện tích, confidence)
+
+  resultImages          Json?         // Ảnh kết quả khoanh vùng lỗi (_result.jpg)
+
   
   inspectedAt           DateTime      @default(now())
 }
@@ -431,6 +433,18 @@ model Refund {
   adminNote             String?       @db.Text // Ghi chú hoàn tiền
   performedBy           String        // ID admin/staff duyệt hoàn
   createdAt             DateTime      @default(now()) // Thời điểm ghi nhận dòng tiền âm
+}
+
+// ==========================================
+// 7. SỔ MỞ MẺ LÒ (NEWSLETTER SUBSCRIPTION)
+// ==========================================
+model Subscriber {
+  id               String   @id @default(uuid())
+  email            String   @unique
+  isActive         Boolean  @default(true)
+  unsubscribeToken String   @unique @default(uuid())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 
 // tinh duong chim bay de 2 option shop lay hoac ben thu 3

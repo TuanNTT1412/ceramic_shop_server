@@ -9,6 +9,7 @@ const userRoute = require("../modules/user/user.route");
 const reviewRoute = require("../modules/review/review.route");
 const returnRoute = require("../modules/return/return.route");
 const paymentRoute = require("../modules/payment/payment.route");
+const newsletterRoute = require("../modules/newsletter/newsletter.route");
 
 const router = express.Router();
 
@@ -27,5 +28,7 @@ router.use("/cart", cartRoute);
 router.use("/reviews", reviewRoute);
 router.use("/returns", returnRoute);
 router.use("/payments", paymentRoute);
+router.use("/newsletter", newsletterRoute.publicRouter);
+router.use("/admin/newsletter", newsletterRoute.adminRouter);
 
 module.exports = router;

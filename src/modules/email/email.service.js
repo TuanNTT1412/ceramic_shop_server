@@ -10,11 +10,15 @@ const errorDetails = new Map([
   ['monthly_quota_exceeded', 'Đã vượt hạn mức gửi trong tháng.'],
 ]);
 
-async function sendEmail({ to, subject, text }) {
+async function sendEmail({ to, subject, text, html }) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
   if (!apiKey) throw new Error('Thiếu biến RESEND_API_KEY.');
   if (!from) throw new Error('Thiếu biến EMAIL_FROM.');
+
+  const payload = { from, to, subject };
+  if (text !== undefined) payload.text = text;
+  if (html !== undefined) payload.html = html;
 
   let response;
   try {
@@ -24,7 +28,7 @@ async function sendEmail({ to, subject, text }) {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from, to, subject, text }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15_000),
       redirect: 'error',
     });

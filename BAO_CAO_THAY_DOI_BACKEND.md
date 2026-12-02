@@ -19,6 +19,7 @@
 | **#09** | Sáng 28/11/2026 (12:10) | `98e4713` | `prisma/schema.prisma`<br>`.env`<br>`src/modules/product/product.validation.js`<br>`src/modules/product/product.service.js` | Mở rộng trường 3D & WebAR (`glbUrl`, `usdzUrl`, `arPlacement`, `widthCm`, `heightCm`, `depthCm`), hỗ trợ `has3D` ở storefront, trả URL WebAR sạch tương thích ghép nối URL với Frontend, cập nhật an toàn bằng `prisma db push`. | Đã triển khai & xác thực |
 | **#10** | Đêm 28/11/2026 (22:30) | `8b01e26` | `src/modules/return/return.service.js` | Chuẩn hóa điều kiện kiểm tra phiếu đổi trả đang xử lý (Phương án 1): Cho phép khách tạo lại phiếu mới nếu phiếu cũ đã bị từ chối (`REJECTED`) hoặc tự hủy; chỉ chặn khi có phiếu thực sự đang chạy (`DRAFT_INSPECTING`, `TICKET_SUBMITTED`) hoặc đã được phê duyệt hoàn tiền (`APPROVED`). | Đã triển khai & xác thực |
 | **#11** | Đêm 28/11/2026 (22:50) | `a738820` | `prisma/schema.prisma`<br>`src/modules/product/product.validation.js`<br>`src/modules/product/product.service.js` | Tinh gọn cấu trúc 3D/WebAR: Loại bỏ 2 trường dư thừa `usdzUrl` (iOS Safari tự convert từ .glb) và `arPlacement` (100% bình gốm đều đặt bàn/sàn `floor`), đồng bộ gỡ bỏ ở Database, Validation, Service và Frontend Admin. | Đã triển khai & xác thực |
+| **#12** | Chiều 02/12/2026 (15:15) | `Chưa commit` | `src/modules/return/return.route.js`<br>`src/modules/return/return.validation.js`<br>`src/modules/return/return.service.js` | Khắc phục 5 lỗ hổng bảo mật & nghiệp vụ Đổi trả: Siết phân quyền `staffAuth`/`authenticate` & gỡ bypass `ai-inspection`, khóa chuyển trạng thái chỉ nhận `TICKET_SUBMITTED`, validate `refundAmount` (`0..subTotal`), mở lại `refund: true` cho khách hàng, và đồng bộ hạn đổi trả `RETURN_WINDOW_DAYS` (mặc định 7 ngày). | Đã triển khai & xác thực |
 
 ---
 
@@ -480,6 +481,44 @@ orderDetails: {
   4. Admin cập nhật mô hình 3D và kích thước qua `PATCH /products/:id` thành công.
   - **Kết quả:** **100% PASSED**.
 - Toàn bộ suite hồi quy 29 Core APIs (`scratch/test_all_core_apis.py`): **29/29 PASSED**.
+
+---
+
+### 2.12. ĐỢT #12: SIẾT PHÂN QUYỀN, VALIDATE HOÀN TIỀN & CHUẨN HÓA NGHIỆP VỤ ĐỔI TRẢ (`return`)
+* **Thời điểm triển khai:** 15:15 02/12/2026
+* **Files ảnh hưởng:**
+  - `src/modules/return/return.route.js`
+  - `src/modules/return/return.validation.js`
+  - `src/modules/return/return.service.js`
+
+#### A. Bối cảnh & 5 Lỗ hổng được xử lý
+1. **Phân quyền & lộ dữ liệu (`return.route.js`)**:
+   - 4 route Admin (`/admin`, `/admin/:id`, `/admin/:id/approve`, `/admin/:id/reject`) trước đây gắn `optionalAuth` khiến bất kỳ ai không đăng nhập cũng xem và duyệt/từ chối được.
+   - 4 route Customer (`/eligible-items`, `/initiate`, `/my-requests`, `/my-requests/:id`) dùng `optionalAuth` dẫn tới khi thiếu token (`customerId = undefined`), Prisma bỏ qua filter và trả về toàn bộ phiếu của khách hàng khác.
+   - Webhook `/:id/ai-inspection` trong `authOrWebhook` có nhánh bypass `req.path.includes("ai-inspection")` cho phép gọi tự do không cần `x-ai-service-key`.
+2. **Duyệt/từ chối sai trạng thái**: `approveReturn` và `rejectReturn` chưa khóa chặt chỉ nhận phiếu ở `TICKET_SUBMITTED`, dễ duyệt nhầm `DRAFT_INSPECTING` hoặc `CANCELLED_BY_CUSTOMER`.
+3. **Thiếu validate số tiền hoàn**: Route `/approve` và `/reject` chưa gắn Zod schema; `approveReturn` không chặn `NaN`, số âm, hoặc số tiền lớn hơn `orderDetail.subTotal`.
+4. **Khách không thấy số tiền hoàn thực tế**: `getMyReturns` và `getMyReturnDetail` đang comment `refund: true`.
+5. **Thiếu kiểm tra thời hạn đổi trả**: `initiateReturn` chưa kiểm tra hạn `RETURN_WINDOW_DAYS` (7 ngày) như `getEligibleItemsForReturn`.
+
+#### B. Các giải pháp kỹ thuật triển khai
+1. **`return.route.js`**:
+   - Gắn `...staffAuth` (`[authenticate, authorize(Role.STAFF, Role.ADMIN)]`) cho toàn bộ 4 route `/admin*`.
+   - Gắn `authenticate` cho 4 route Customer (`/eligible-items`, `/initiate`, `/my-requests`, `/my-requests/:id`) và loại bỏ `optionalAuth`.
+   - Gỡ nhánh bypass trong `authOrWebhook`; yêu cầu `x-ai-service-key` khớp `process.env.AI_SERVICE_KEY || "module4_secret"` (hoặc `x-service-auth: ai_worker` / JWT Bearer).
+   - Gắn middleware `validate(...)` cho `/admin/:id/approve` và `/admin/:id/reject`.
+2. **`return.validation.js`**:
+   - Bổ sung `approveReturnSchema` (`refundAmount >= 0`, hữu hạn; `adminNote`) và `rejectReturnSchema` (`adminNote`).
+3. **`return.service.js`**:
+   - Khai báo `RETURN_WINDOW_DAYS = Math.max(1, parseInt(process.env.RETURN_WINDOW_DAYS, 10) || 7)` dùng thống nhất cho cả `getEligibleItemsForReturn` (so sánh `completedAt || updatedAt`) và `initiateReturn`.
+   - Mở lại `refund: true` trong `getMyReturns` và `getMyReturnDetail`.
+   - Siết `approveReturn` và `rejectReturn`: bắt buộc `status === ReturnStatus.TICKET_SUBMITTED`, kiểm tra `0 <= finalAmount <= orderDetail.subTotal`.
+
+#### C. Kết quả kiểm thử xác thực
+- Đã kiểm tra HTTP trực tiếp trên server cổng `5000`:
+  - Các route `/admin*`, `/my-requests*`, `/eligible-items`, `/initiate` khi không có token đều trả `401`.
+  - `POST /:id/ai-inspection` không có `x-ai-service-key` hoặc Bearer token trả `401`.
+  - `approveReturn` / `rejectReturn` sai trạng thái hoặc `refundAmount` âm / vượt `subTotal` bị chặn `400`.
 
 ---
 

@@ -90,6 +90,22 @@ const submitAiInspectionSchema = z.object({
 // 2. DÀNH CHO NHÂN VIÊN & KHO (STAFF / ADMIN)
 // ==========================================
 
+// Staff duyệt hoàn tiền cho phiếu trả hàng
+const approveReturnSchema = z.object({
+  refundAmount: z
+    .number({ invalid_type_error: "Số tiền hoàn phải là số" })
+    .finite("Số tiền hoàn không hợp lệ")
+    .min(0, "Số tiền hoàn không được âm")
+    .optional()
+    .nullable(),
+  adminNote: z.string().optional().nullable(),
+});
+
+// Staff từ chối phiếu trả hàng
+const rejectReturnSchema = z.object({
+  adminNote: z.string().optional().nullable(),
+});
+
 // // Staff cập nhật trạng thái tiến độ
 // const staffUpdateStatusSchema = z.object({
 //   status: z.nativeEnum(ReturnStatus, {
@@ -125,6 +141,8 @@ const submitAiInspectionSchema = z.object({
 module.exports = {
   initiateReturnSchema,
   submitAiInspectionSchema,
+  approveReturnSchema,
+  rejectReturnSchema,
   // customerFinalDecisionSchema,
   // staffUpdateStatusSchema,
   // warehouseVerifySchema,

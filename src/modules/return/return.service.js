@@ -7,6 +7,11 @@ const {
 const QRCode = require("qrcode");
 const prisma = new PrismaClient();
 
+const RETURN_WINDOW_DAYS = Math.max(
+  1,
+  parseInt(process.env.RETURN_WINDOW_DAYS, 10) || 7
+);
+
 // ==========================================
 // PHẦN 1: DÀNH CHO KHÁCH HÀNG (CUSTOMER)
 // ==========================================
@@ -16,14 +21,17 @@ const prisma = new PrismaClient();
  * Điều kiện: Đơn hàng COMPLETED trong vòng 7 ngày, chưa có yêu cầu trả hàng đang xử lý
  */
 const getEligibleItemsForReturn = async (customerId) => {
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  const windowStart = new Date();
+  windowStart.setDate(windowStart.getDate() - RETURN_WINDOW_DAYS);
 
   const eligibleOrders = await prisma.order.findMany({
     where: {
       customerId,
       orderStatus: OrderStatus.COMPLETED,
-      updatedAt: { gte: sevenDaysAgo },
+      OR: [
+        { completedAt: { gte: windowStart } },
+        { completedAt: null, updatedAt: { gte: windowStart } },
+      ],
     },
     include: {
       orderDetails: {
@@ -121,6 +129,17 @@ const initiateReturn = async (customerId, data) => {
   if (order.orderStatus !== OrderStatus.COMPLETED) {
     const error = new Error(
       "Chỉ có thể yêu cầu trả hàng đối với đơn hàng đã giao thành công"
+    );
+    error.status = 400;
+    throw error;
+  }
+
+  const completedTime = new Date(order.completedAt || order.updatedAt);
+  const deadlineTime = new Date(completedTime);
+  deadlineTime.setDate(deadlineTime.getDate() + RETURN_WINDOW_DAYS);
+  if (new Date() > deadlineTime) {
+    const error = new Error(
+      `Đơn hàng đã quá thời hạn yêu cầu đổi trả (${RETURN_WINDOW_DAYS} ngày kể từ khi nhận hàng)`
     );
     error.status = 400;
     throw error;
@@ -365,7 +384,7 @@ const getMyReturns = async (customerId) => {
       },
       aiInspection: true,
       // warehouseVerification: true,
-      // refund: true,
+      refund: true,
     },
     orderBy: { createdAt: "desc" },
   });
@@ -389,7 +408,7 @@ const getMyReturnDetail = async (customerId, id) => {
       orderDetail: true,
       aiInspection: true,
       // warehouseVerification: true,
-      // refund: true,
+      refund: true,
     },
   });
 
@@ -568,22 +587,36 @@ const getReturnDetail = async (id) => {
 const approveReturn = async (id, staffId, data = {}) => {
   const returnRequest = await getReturnDetail(id);
 
-  if (returnRequest.status === ReturnStatus.APPROVED) {
-    const error = new Error("Phiếu yêu cầu trả hàng này đã được duyệt trước đó");
-    error.status = 400;
-    throw error;
-  }
-
-  if (returnRequest.status === ReturnStatus.REJECTED) {
-    const error = new Error("Phiếu yêu cầu trả hàng này đã bị từ chối trước đó");
+  if (returnRequest.status !== ReturnStatus.TICKET_SUBMITTED) {
+    let errorMsg = `Không thể duyệt phiếu đang ở trạng thái ${returnRequest.status}`;
+    if (returnRequest.status === ReturnStatus.APPROVED) {
+      errorMsg = "Phiếu yêu cầu trả hàng này đã được duyệt trước đó";
+    } else if (returnRequest.status === ReturnStatus.REJECTED) {
+      errorMsg = "Phiếu yêu cầu trả hàng này đã bị từ chối trước đó";
+    } else if (returnRequest.status === ReturnStatus.DRAFT_INSPECTING) {
+      errorMsg = "Phiếu đang ở trạng thái nháp, khách hàng chưa hoàn tất giám định AI";
+    } else if (returnRequest.status === ReturnStatus.CANCELLED_BY_CUSTOMER) {
+      errorMsg = "Phiếu yêu cầu trả hàng này đã bị khách hàng hủy";
+    }
+    const error = new Error(errorMsg);
     error.status = 400;
     throw error;
   }
 
   // Xác định số tiền hoàn: Ưu tiên tiền truyền lên, hoặc lấy từ AiInspection, hoặc lấy toàn bộ giá trị orderDetail
-  const finalAmount = data.refundAmount !== undefined && data.refundAmount !== null
-    ? Number(data.refundAmount)
-    : (returnRequest.aiInspection?.estimatedRefundAmount || returnRequest.orderDetail?.subTotal || 0);
+  const maxRefund = returnRequest.orderDetail?.subTotal || 0;
+  const finalAmount =
+    data.refundAmount !== undefined && data.refundAmount !== null
+      ? Number(data.refundAmount)
+      : (returnRequest.aiInspection?.estimatedRefundAmount ?? maxRefund);
+
+  if (!Number.isFinite(finalAmount) || finalAmount < 0 || finalAmount > maxRefund) {
+    const error = new Error(
+      `Số tiền hoàn không hợp lệ (phải từ 0 đến ${maxRefund.toLocaleString("vi-VN")}đ)`
+    );
+    error.status = 400;
+    throw error;
+  }
 
   return await prisma.$transaction(async (tx) => {
     // 1. Cập nhật trạng thái phiếu sang APPROVED
@@ -629,8 +662,18 @@ const approveReturn = async (id, staffId, data = {}) => {
 const rejectReturn = async (id, staffId, data = {}) => {
   const returnRequest = await getReturnDetail(id);
 
-  if (returnRequest.status === ReturnStatus.APPROVED) {
-    const error = new Error("Phiếu yêu cầu này đã được duyệt, không thể từ chối");
+  if (returnRequest.status !== ReturnStatus.TICKET_SUBMITTED) {
+    let errorMsg = `Không thể từ chối phiếu đang ở trạng thái ${returnRequest.status}`;
+    if (returnRequest.status === ReturnStatus.APPROVED) {
+      errorMsg = "Phiếu yêu cầu này đã được duyệt, không thể từ chối";
+    } else if (returnRequest.status === ReturnStatus.REJECTED) {
+      errorMsg = "Phiếu yêu cầu này đã bị từ chối trước đó";
+    } else if (returnRequest.status === ReturnStatus.DRAFT_INSPECTING) {
+      errorMsg = "Phiếu đang ở trạng thái nháp, chưa nộp để từ chối";
+    } else if (returnRequest.status === ReturnStatus.CANCELLED_BY_CUSTOMER) {
+      errorMsg = "Phiếu yêu cầu này đã bị khách hàng hủy";
+    }
+    const error = new Error(errorMsg);
     error.status = 400;
     throw error;
   }

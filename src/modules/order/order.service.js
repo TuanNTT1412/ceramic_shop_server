@@ -1,7 +1,120 @@
 const { randomBytes } = require("node:crypto");
 const prisma = require("../../config/db");
+const logger = require("../../config/logger");
+const { sendEmail } = require("../email/email.service");
 const { orderError, assertDirectCancellation, lockOrder, cancelAndRestoreStock } = require("./order.persistence");
 const { reviewAttemptSelect, requiresReview } = require("../payment/payment-review");
+
+const escapeHtml = (value = "") =>
+  String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const formatVnd = (amount = 0) => `${Number(amount || 0).toLocaleString("vi-VN")} ₫`;
+
+function buildOrderConfirmationEmailHtml(order) {
+  const deliveryLabel =
+    order.deliveryType === "SHIPPING"
+      ? `Giao tận nơi — ${escapeHtml(order.deliveryAddress || "")}`
+      : "Nhận tại cửa hàng — Xưởng Gốm Sứ Nghệ Thuật Hữu Nhật (Đào Xá, Phú Thọ, Việt Nam)";
+
+  const itemsHtml = (order.orderDetails || [])
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:10px 0;border-bottom:1px solid #e5d8cb;font-size:14px;color:#2b221b;">
+          <strong>${escapeHtml(item.productName)}</strong>
+          ${item.classification ? `<div style="font-size:12px;color:#7e6c5e;">Phân loại: ${escapeHtml(item.classification)}</div>` : ""}
+        </td>
+        <td align="center" style="padding:10px 8px;border-bottom:1px solid #e5d8cb;font-size:14px;color:#5e4f43;white-space:nowrap;">
+          × ${Number(item.quantity || 1)}
+        </td>
+        <td align="right" style="padding:10px 0;border-bottom:1px solid #e5d8cb;font-size:14px;font-weight:bold;color:#2b221b;white-space:nowrap;">
+          ${escapeHtml(formatVnd(item.subTotal))}
+        </td>
+      </tr>`
+    )
+    .join("");
+
+  const shippingText = order.shippingFee > 0 ? formatVnd(order.shippingFee) : "Miễn phí";
+
+  return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Xác nhận đơn hàng ${escapeHtml(order.orderCode)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#faf6f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#2b221b;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#faf6f0;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#f5eee6;border:1px solid #e5d8cb;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:28px 32px 20px 32px;border-bottom:1px solid #e5d8cb;text-align:center;background-color:#f0e7dc;">
+              <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c2652a;font-weight:bold;margin-bottom:6px;">
+                Gốm Sứ Nghệ Thuật Hữu Nhật
+              </div>
+              <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.35;color:#2b221b;">
+                Xác Nhận Đơn Hàng
+              </h1>
+              <p style="margin:8px 0 0 0;font-size:13px;color:#5e4f43;">
+                Mã đơn hàng: <strong style="color:#c2652a;">${escapeHtml(order.orderCode)}</strong>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border:1px solid #e5d8cb;border-radius:12px;margin-bottom:20px;">
+                <tr>
+                  <td style="padding:16px 20px;font-size:13px;line-height:1.7;color:#5e4f43;">
+                    <div><strong style="color:#2b221b;">Người nhận:</strong> ${escapeHtml(order.receiverName)}</div>
+                    <div><strong style="color:#2b221b;">Số điện thoại:</strong> ${escapeHtml(order.receiverPhone)}</div>
+                    <div><strong style="color:#2b221b;">Hình thức nhận hàng:</strong> ${deliveryLabel}</div>
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px;">
+                <thead>
+                  <tr>
+                    <th align="left" style="padding:0 0 8px 0;border-bottom:2px solid #e5d8cb;font-size:12px;text-transform:uppercase;color:#7e6c5e;">Tác phẩm</th>
+                    <th align="center" style="padding:0 8px 8px 8px;border-bottom:2px solid #e5d8cb;font-size:12px;text-transform:uppercase;color:#7e6c5e;">SL</th>
+                    <th align="right" style="padding:0 0 8px 0;border-bottom:2px solid #e5d8cb;font-size:12px;text-transform:uppercase;color:#7e6c5e;">Thành tiền</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${itemsHtml}
+                </tbody>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#5e4f43;">
+                <tr>
+                  <td style="padding:6px 0;">Phí vận chuyển</td>
+                  <td align="right" style="padding:6px 0;font-weight:bold;color:#2b221b;">${escapeHtml(shippingText)}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 0 0 0;border-top:1px solid #e5d8cb;font-size:16px;font-weight:bold;color:#2b221b;">Tổng thanh toán</td>
+                  <td align="right" style="padding:10px 0 0 0;border-top:1px solid #e5d8cb;font-size:18px;font-weight:bold;color:#c2652a;">${escapeHtml(formatVnd(order.totalAmount))}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 32px 24px 32px;border-top:1px solid #e5d8cb;text-align:center;font-size:12px;line-height:1.6;color:#7e6c5e;">
+              Cảm ơn Quý khách đã đồng hành cùng Gốm Sứ Nghệ Thuật Hữu Nhật.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
 
 const reviewAttempts = { select: reviewAttemptSelect };
 
@@ -130,7 +243,7 @@ const createOrder = async (customerId, data) => {
     throw error;
   }
   // Dùng transaction để đảm bảo toàn vẹn dữ liệu: Tính tiền -> Tạo đơn -> Xóa giỏ hàng
-  return await prisma.$transaction(async (tx) => {
+  const createdOrder = await prisma.$transaction(async (tx) => {
     // 1. Kiểm tra giỏ hàng của user
     const [cartLock] = await tx.$queryRaw`SELECT "id" FROM "Cart" WHERE "userId" = ${customerId} FOR UPDATE`;
     if (!cartLock) throw orderError(400, "Giỏ hàng của bạn đang trống");
@@ -157,11 +270,22 @@ const createOrder = async (customerId, data) => {
       throw error;
     }
 
+    let targetItems = cart.cartItems;
+    if (Array.isArray(data.cartItemIds)) {
+      const selectedSet = new Set(data.cartItemIds);
+      targetItems = cart.cartItems.filter((item) => selectedSet.has(item.id));
+      if (targetItems.length === 0) {
+        const error = new Error("Không tìm thấy sản phẩm đã chọn trong giỏ hàng");
+        error.status = 400;
+        throw error;
+      }
+    }
+
     // 2. Kiểm tra tồn kho & Tính toán tiền từ DB để chống fake giá từ frontend
     let totalAmount = 0;
     const orderDetailsData = [];
 
-    for (const item of cart.cartItems) {
+    for (const item of targetItems) {
       const variant = item.variant;
       if (!variant) {
         const error = new Error("Phân loại sản phẩm không tồn tại");
@@ -228,7 +352,7 @@ const createOrder = async (customerId, data) => {
     });
 
     // 5. Cập nhật giảm tồn kho cho từng biến thể một cách an toàn (Atomic decrement)
-    for (const item of [...cart.cartItems].sort((a, b) => a.variantId.localeCompare(b.variantId))) {
+    for (const item of [...targetItems].sort((a, b) => a.variantId.localeCompare(b.variantId))) {
       const reserved = await tx.productVariant.updateMany({
         where: { id: item.variantId, stockQuantity: { gte: item.quantity }, product: { isActive: true } },
         data: {
@@ -271,14 +395,34 @@ const createOrder = async (customerId, data) => {
       }
     }
 
-    // 6. Xóa các món vừa đặt, giữ các món khách chưa chọn.
+    // 6. Chỉ xóa những item đã đặt khỏi giỏ hàng (giữ lại các món chưa chọn và vỏ Cart)
     await tx.cartItem.deleteMany({
-      where: { cartId: cart.id, id: { in: cart.cartItems.map(item => item.id) } },
+      where: { cartId: cart.id, id: { in: targetItems.map(item => item.id) } },
     });
 
     // Trả về đơn hàng vừa tạo
     return newOrder;
   });
+
+  try {
+    const customer = await prisma.user.findUnique({
+      where: { id: customerId },
+      select: { email: true },
+    });
+    if (customer?.email) {
+      await sendEmail({
+        to: customer.email,
+        subject: `Xác nhận đơn hàng ${createdOrder.orderCode} - Gốm Sứ Hữu Nhật`,
+        html: buildOrderConfirmationEmailHtml(createdOrder),
+      });
+    }
+  } catch (mailErr) {
+    logger.error(
+      `Không thể gửi email xác nhận đơn hàng ${createdOrder.orderCode}: ${mailErr?.message || "Unknown error"}`
+    );
+  }
+
+  return createdOrder;
 };
 
 const getMyOrders = async (userId, query = {}) => {

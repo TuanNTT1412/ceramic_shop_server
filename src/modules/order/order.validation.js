@@ -58,6 +58,7 @@ const createOrderSchema = z
       invalid_type_error: "Phương thức thanh toán không hợp lệ",
     }),
     deliveryAddress: z.string().optional().nullable(),
+    cartItemIds: z.array(z.string().uuid()).min(1).optional(),
   })
   .superRefine((data, ctx) => {
     // Nếu chọn Giao hàng tận nơi, bắt buộc phải có địa chỉ

@@ -248,17 +248,22 @@ const createOrder = async (customerId, data) => {
     const [cartLock] = await tx.$queryRaw`SELECT "id" FROM "Cart" WHERE "userId" = ${customerId} FOR UPDATE`;
     if (!cartLock) throw orderError(400, "Giỏ hàng của bạn đang trống");
     await tx.$queryRaw`SELECT "id" FROM "CartItem" WHERE "cartId" = ${cartLock.id} ORDER BY "id" FOR UPDATE`;
+    const selectedIds = data.cartItemIds ? [...new Set(data.cartItemIds)] : null;
     const cart = await tx.cart.findUnique({
       where: { userId: customerId },
       include: {
         cartItems: {
+          where: selectedIds ? { id: { in: selectedIds } } : undefined,
           include: {
-            variant: { include: { product: { select: { name: true } } } },
+            variant: { include: { product: { select: { name: true, isActive: true } } } },
           },
         },
       },
     });
 
+    if (selectedIds && cart?.cartItems.length !== selectedIds.length) {
+      throw orderError(400, "Một số món đã chọn không còn trong giỏ hàng.");
+    }
     if (!cart || cart.cartItems.length === 0) {
       const error = new Error("Giỏ hàng của bạn đang trống");
       error.status = 400;
@@ -286,6 +291,10 @@ const createOrder = async (customerId, data) => {
         const error = new Error("Phân loại sản phẩm không tồn tại");
         error.status = 404;
         throw error;
+      }
+
+      if (!variant.product.isActive) {
+        throw orderError(400, `Tác phẩm '${variant.product.name}' hiện không còn kinh doanh.`);
       }
 
       // Kiểm tra tồn kho nghiêm ngặt
@@ -345,7 +354,7 @@ const createOrder = async (customerId, data) => {
     // 5. Cập nhật giảm tồn kho cho từng biến thể một cách an toàn (Atomic decrement)
     for (const item of [...targetItems].sort((a, b) => a.variantId.localeCompare(b.variantId))) {
       const reserved = await tx.productVariant.updateMany({
-        where: { id: item.variantId, stockQuantity: { gte: item.quantity } },
+        where: { id: item.variantId, stockQuantity: { gte: item.quantity }, product: { isActive: true } },
         data: {
           stockQuantity: {
             decrement: item.quantity,
@@ -355,7 +364,38 @@ const createOrder = async (customerId, data) => {
       if (!reserved.count) throw orderError(400, "Sản phẩm không còn đủ tồn kho.");
     }
 
-    // 5. Chỉ xóa những item đã đặt khỏi giỏ hàng (giữ lại các món chưa chọn và vỏ Cart)
+    // 5. Tự động lưu địa chỉ giao hàng vào Sổ địa chỉ (UserAddress) nếu chưa tồn tại
+    if (data.deliveryType === "SHIPPING" && data.deliveryAddress && data.deliveryAddress.trim()) {
+      try {
+        const trimmedAddress = data.deliveryAddress.trim();
+        const existingAddress = await tx.userAddress.findFirst({
+          where: {
+            userId: customerId,
+            addressDetail: trimmedAddress,
+          },
+        });
+
+        if (!existingAddress) {
+          const count = await tx.userAddress.count({
+            where: { userId: customerId },
+          });
+
+          await tx.userAddress.create({
+            data: {
+              userId: customerId,
+              receiverName: data.receiverName || "Quý khách",
+              receiverPhone: data.receiverPhone || "",
+              addressDetail: trimmedAddress,
+              isDefault: count === 0, // Địa chỉ đầu tiên sẽ là mặc định
+            },
+          });
+        }
+      } catch (addrErr) {
+        console.warn("Không thể tự động lưu UserAddress khi tạo đơn:", addrErr?.message);
+      }
+    }
+
+    // 6. Chỉ xóa những item đã đặt khỏi giỏ hàng (giữ lại các món chưa chọn và vỏ Cart)
     await tx.cartItem.deleteMany({
       where: { cartId: cart.id, id: { in: targetItems.map(item => item.id) } },
     });

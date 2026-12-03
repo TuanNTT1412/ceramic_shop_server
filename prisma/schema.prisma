@@ -36,6 +36,50 @@ model User {
   cart          Cart?
   reviews       Review[]
   returnRequests ReturnRequest[]
+  chatConversations ChatConversation[]
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+model ChatConversation {
+  id            String        @id @default(uuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  selectedModel String
+  contextState  Json?
+  nextSequence  Int           @default(0)
+  turnToken     String?
+  turnExpiresAt DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  messages      ChatMessage[]
+
+  @@index([userId, updatedAt(sort: Desc), id(sort: Desc)])
+}
+
+model ChatMessage {
+  id             String           @id @default(uuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sequence       Int
+  requestId      String
+  role           ChatRole
+  content        String           @db.Text
+  requestedModel String?
+  usedModel      String?
+  resultStatus   String?
+  citations      Json?
+  products       Json?
+  clarification  Json?
+  warnings       Json?
+  createdAt      DateTime         @default(now())
+
+  @@unique([conversationId, sequence])
+  @@unique([conversationId, requestId, role])
 }
 
 enum AccountActionPurpose {
@@ -543,6 +587,18 @@ model VariantAttributeAssignment {
   @@id([variantId, attributeValueId])
   @@index([variantId, attributeTypeId])
   @@index([attributeValueId])
+}
+
+model StorePolicy {
+  id           String    @id @default(uuid())
+  code         String    @unique
+  title        String
+  content      String?   @db.Text
+  draftContent String?   @db.Text
+  isActive     Boolean   @default(false)
+  publishedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 }
 
 model OutboxEvent {

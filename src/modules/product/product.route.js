@@ -24,6 +24,7 @@ router.get('/', productController.getProducts)
 // Admin & Staff xem toàn bộ sản phẩm (kèm bộ lọc trạng thái ẩn/hiện)
 router.get('/admin', adminAuth, productController.getProductsForAdmin)
 
+router.get('/variants/:variantId', productController.getVariantDetail)
 router.get('/:id', productController.getProductDetail)
 
 router.post(

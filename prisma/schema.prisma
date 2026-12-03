@@ -111,6 +111,7 @@ model Product {
   variants     ProductVariant[]
   orderDetails OrderDetail[]
   reviews      Review[]
+  attributeAssignments ProductAttributeAssignment[]
 }
 
 model ProductVariant {
@@ -124,6 +125,7 @@ model ProductVariant {
   images       VariantImage[]
   orderDetails OrderDetail[]
   cartItems     CartItem[]
+  attributeAssignments VariantAttributeAssignment[]
 }
 
 model VariantImage {
@@ -445,6 +447,123 @@ model Subscriber {
   unsubscribeToken String   @unique @default(uuid())
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+enum AttributeScope {
+  PRODUCT
+  VARIANT
+}
+
+enum AttributeCardinality {
+  SINGLE
+  MULTIPLE
+}
+
+enum OutboxAggregateType {
+  PRODUCT
+  STORE_POLICY
+}
+
+enum OutboxEventType {
+  PRODUCT_CHANGED
+  PRODUCT_REMOVED
+  STORE_POLICY_PUBLISHED
+  STORE_POLICY_WITHDRAWN
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  DEAD
+}
+
+model AttributeType {
+  id          String               @id @default(uuid())
+  code        String               @unique
+  displayName String
+  scope       AttributeScope
+  cardinality AttributeCardinality
+  isRequired  Boolean              @default(false)
+  values      AttributeValue[]
+
+  @@unique([id, scope, cardinality])
+}
+
+model AttributeValue {
+  id              String               @id @default(uuid())
+  attributeTypeId String
+  scope           AttributeScope
+  cardinality     AttributeCardinality
+  code            String
+  displayName     String
+  aliases         String[]             @default([])
+  isActive        Boolean              @default(true)
+  domainEntityId  String?
+  domainKgVersion String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  attributeType AttributeType @relation(fields: [attributeTypeId, scope, cardinality], references: [id, scope, cardinality], onDelete: Restrict, onUpdate: Restrict, map: "attribute_value_type_fkey")
+  productAssignments ProductAttributeAssignment[]
+  variantAssignments VariantAttributeAssignment[]
+
+  @@unique([attributeTypeId, code])
+  @@unique([id, attributeTypeId, scope, cardinality], map: "attribute_value_identity_key")
+  @@index([attributeTypeId, isActive])
+}
+
+model ProductAttributeAssignment {
+  productId        String
+  attributeValueId String
+  attributeTypeId  String
+  scope            AttributeScope       @default(PRODUCT)
+  cardinality      AttributeCardinality
+  createdAt        DateTime             @default(now())
+
+  product Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  value   AttributeValue @relation(fields: [attributeValueId, attributeTypeId, scope, cardinality], references: [id, attributeTypeId, scope, cardinality], onDelete: Restrict, onUpdate: Restrict, map: "product_assignment_value_fkey")
+
+  @@id([productId, attributeValueId])
+  @@index([productId, attributeTypeId])
+  @@index([attributeValueId])
+}
+
+model VariantAttributeAssignment {
+  variantId        String
+  attributeValueId String
+  attributeTypeId  String
+  scope            AttributeScope       @default(VARIANT)
+  cardinality      AttributeCardinality
+  createdAt        DateTime             @default(now())
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  value   AttributeValue @relation(fields: [attributeValueId, attributeTypeId, scope, cardinality], references: [id, attributeTypeId, scope, cardinality], onDelete: Restrict, onUpdate: Restrict, map: "variant_assignment_value_fkey")
+
+  @@id([variantId, attributeValueId])
+  @@index([variantId, attributeTypeId])
+  @@index([attributeValueId])
+}
+
+model OutboxEvent {
+  id               String              @id @default(uuid())
+  aggregateType    OutboxAggregateType
+  aggregateId      String
+  aggregateVersion BigInt
+  eventType        OutboxEventType
+  payload          Json
+  status           OutboxStatus        @default(PENDING)
+  attempts         Int                 @default(0)
+  nextAttemptAt    DateTime            @default(now())
+  leaseUntil       DateTime?
+  lockToken        String?
+  processedAt      DateTime?
+  lastError        String?             @db.Text
+  createdAt        DateTime            @default(now())
+
+  @@unique([aggregateType, aggregateId, aggregateVersion], map: "outbox_aggregate_version_key")
+  @@index([status, nextAttemptAt])
+  @@index([status, leaseUntil])
 }
 
 // tinh duong chim bay de 2 option shop lay hoac ben thu 3

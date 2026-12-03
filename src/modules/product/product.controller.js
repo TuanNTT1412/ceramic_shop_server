@@ -90,6 +90,14 @@ module.exports = {
     updateVariantImage,
     getProducts,
     getProductDetail,
-    getProductsForAdmin
+    getProductsForAdmin,
+    async getVariantDetail(req, res, next) {
+        try {
+            const variant = await productService.getVariantDetail(req.params.variantId)
+            res.json({ success: true, data: variant })
+        } catch (err) {
+            next(err)
+        }
+    }
 }
 

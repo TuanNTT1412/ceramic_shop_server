@@ -1,145 +1,103 @@
 const prisma = require("../../config/db")
+const { randomUUID } = require('node:crypto')
+const { prepareAssignments, applyAssignments, selectAssignments, withAttributes } = require('../attribute/attribute.service')
+const { allocateProductVersion, recordProductChange } = require('./product-outbox')
 
-// 1.Thêm 1 sản phẩm mới(kèm 1 phân loại và 1 ảnh ban đầu)
-const createProduct = async (data) => {
-    const { 
-        name, 
-        description, 
-        categoryId, 
-        isReturnable, 
-        glbUrl, 
-        aiProductCode,
-        widthCm, 
-        heightCm, 
-        depthCm, 
-        initialVariant 
-    } = data
+const variantInclude = { images: true, attributeAssignments: selectAssignments() }
+const productInclude = {
+    category: { select: { id: true, name: true } },
+    variants: { include: variantInclude },
+    attributeAssignments: selectAssignments()
+}
 
-    // Kiểm tra danh mục tồn tại
-    const category = await prisma.category.findUnique({
-        where: { id: categoryId }
-    })
-    if (!category) {
-        const error = new Error('Danh mục không tồn tại')
-        error.status = 404
-        throw error
+function notFound(message) {
+    return Object.assign(new Error(message), { status: 404 })
+}
+
+async function requireCategory(tx, id) {
+    if (!await tx.category.findUnique({ where: { id }, select: { id: true } })) {
+        throw notFound('Danh mục không tồn tại')
     }
+}
 
-    // Thêm sản phẩm mới 
-    const product = await prisma.product.create({
-        data: {
-            name,
-            description,
-            categoryId,
-            isReturnable: isReturnable ?? false,
-            glbUrl: glbUrl || null,
-            aiProductCode: aiProductCode || null,
-            widthCm: widthCm ?? null,
-            heightCm: heightCm ?? null,
-            depthCm: depthCm ?? null,
-            variants: {
-                create: {
-                    variantName: initialVariant.variantName,
-                    price: initialVariant.price,
-                    stockQuantity: initialVariant.stockQuantity ?? 0,
-                    images: {
-                        create: {
-                            imageUrl: initialVariant.initialImage.imageUrl,
-                            isPrimary: initialVariant.initialImage.isPrimary ?? true,
-                            displayOrder: initialVariant.initialImage.displayOrder ?? 0
-                        }
-                    }
-                }
-            }
-        }
-    })
-
+async function requireProduct(tx, id) {
+    const product = await tx.product.findUnique({ where: { id } })
+    if (!product) throw notFound('Không tìm thấy sản phẩm')
     return product
 }
 
-// 2.Cập nhật thông tin chung 1 sản phẩm
-const updateProduct = async (id, data) => {
-    const existing = await prisma.product.findUnique({ where: { id } })
-    if (!existing) {
-        const error = new Error('Không tìm thấy sản phẩm')
-        error.status = 404
-        throw error
+function variantData({ variantName, price, stockQuantity, initialImage }, primaryDefault = false) {
+    return {
+        variantName, price, stockQuantity: stockQuantity ?? 0,
+        ...(initialImage ? { images: { create: {
+            ...initialImage,
+            isPrimary: initialImage.isPrimary ?? primaryDefault,
+            displayOrder: initialImage.displayOrder ?? 0
+        } } } : {})
     }
-
-    if (data.categoryId) {
-        const category = await prisma.category.findUnique({ where: { id: data.categoryId } })
-        if (!category) {
-            const error = new Error('Danh mục không tồn tại')
-            error.status = 404
-            throw error
-        }
-    }
-
-    const updated = await prisma.product.update({
-        where: { id },
-        data,
-        include: {
-            category: { select: { id: true, name: true } },
-            variants: {
-                include: { images: true }
-            }
-        }
-    })
-
-    return updated
 }
 
-// 3.Thêm mới 1 phân loại cho sản phẩm đã có
-const createVariant = async (productId, data) => {
-    const product = await prisma.product.findUnique({ where: { id: productId } })
-    if (!product) {
-        const error = new Error('Không tìm thấy sản phẩm')
-        error.status = 404
-        throw error
-    }
-
-    const variantData = {
-        productId,
-        variantName: data.variantName,
-        price: data.price,
-        stockQuantity: data.stockQuantity ?? 0
-    }
-
-    if (data.initialImage) {
-        variantData.images = {
-            create: {
-                imageUrl: data.initialImage.imageUrl,
-                isPrimary: data.initialImage.isPrimary ?? false,
-                displayOrder: data.initialImage.displayOrder ?? 0
-            }
+const createProduct = async ({ attributes, initialVariant, ...data }) => prisma.$transaction(async tx => {
+    await requireCategory(tx, data.categoryId)
+    const productGroups = await prepareAssignments(tx, 'PRODUCT', attributes, { creating: true })
+    const variantGroups = await prepareAssignments(tx, 'VARIANT', initialVariant.attributes, { creating: true })
+    const productId = randomUUID()
+    const variantId = randomUUID()
+    const version = await allocateProductVersion(tx, productId)
+    await tx.product.create({
+        data: {
+            ...data, id: productId,
+            glbUrl: data.glbUrl || null,
+            aiProductCode: data.aiProductCode || null,
+            variants: { create: { ...variantData(initialVariant, true), id: variantId } }
         }
-    }
-
-    const variant = await prisma.productVariant.create({
-        data: variantData,
-        include: { images: true }
     })
+    await applyAssignments(tx, 'PRODUCT', productId, productGroups)
+    await applyAssignments(tx, 'VARIANT', variantId, variantGroups)
+    await recordProductChange(tx, productId, version)
+    return withAttributes(await tx.product.findUniqueOrThrow({
+        where: { id: productId },
+        include: { attributeAssignments: selectAssignments(), variants: { include: variantInclude } }
+    }))
+})
 
-    return variant
-}
-
-// 4.Chỉnh sửa thông tin phân loại sản phẩm
-const updateVariant = async (variantId, data) => {
-    const existing = await prisma.productVariant.findUnique({ where: { id: variantId } })
-    if (!existing) {
-        const error = new Error('Không tìm thấy phân loại sản phẩm')
-        error.status = 404
-        throw error
+const updateProduct = async (id, { attributes, ...data }) => prisma.$transaction(async tx => {
+    const groups = await prepareAssignments(tx, 'PRODUCT', attributes)
+    const version = await allocateProductVersion(tx, id)
+    const current = await requireProduct(tx, id)
+    if (data.categoryId) await requireCategory(tx, data.categoryId)
+    const attributesChanged = await applyAssignments(tx, 'PRODUCT', id, groups)
+    const updated = await tx.product.update({ where: { id }, data, include: productInclude })
+    if (attributesChanged || Object.keys(data).some(key => current[key] !== updated[key])) {
+        await recordProductChange(tx, id, version)
     }
+    return withAttributes(updated)
+})
 
-    const updated = await prisma.productVariant.update({
-        where: { id: variantId },
-        data,
-        include: { images: true }
-    })
+const createVariant = async (productId, data) => prisma.$transaction(async tx => {
+    const groups = await prepareAssignments(tx, 'VARIANT', data.attributes, { creating: true })
+    const version = await allocateProductVersion(tx, productId)
+    await requireProduct(tx, productId)
+    const { id } = await tx.productVariant.create({ data: { ...variantData(data), productId } })
+    await applyAssignments(tx, 'VARIANT', id, groups)
+    await recordProductChange(tx, productId, version)
+    return withAttributes(await tx.productVariant.findUniqueOrThrow({ where: { id }, include: variantInclude }))
+})
 
-    return updated
-}
+const updateVariant = async (variantId, { attributes, ...data }) => prisma.$transaction(async tx => {
+    const current = await tx.productVariant.findUnique({ where: { id: variantId } })
+    if (!current) throw notFound('Không tìm thấy phân loại sản phẩm')
+    const groups = await prepareAssignments(tx, 'VARIANT', attributes)
+    const version = groups.length || data.variantName !== undefined
+        ? await allocateProductVersion(tx, current.productId) : null
+    const before = version === null ? current : await tx.productVariant.findUniqueOrThrow({ where: { id: variantId } })
+    const attributesChanged = await applyAssignments(tx, 'VARIANT', variantId, groups)
+    const updated = await tx.productVariant.update({ where: { id: variantId }, data, include: variantInclude })
+    if (attributesChanged || (data.variantName !== undefined && before.variantName !== updated.variantName)) {
+        await recordProductChange(tx, current.productId, version)
+    }
+    return withAttributes(updated)
+})
 
 // 5.Thêm mới ảnh cho phân loại sản phẩm
 const createVariantImage = async (variantId, data) => {
@@ -271,6 +229,7 @@ const getProductDetail = async (productId) => {
             widthCm: true,
             heightCm: true,
             depthCm: true,
+            attributeAssignments: selectAssignments(true),
             category: {
                 select: { id: true, name: true }
             },
@@ -280,6 +239,7 @@ const getProductDetail = async (productId) => {
                     variantName: true,
                     price: true,
                     stockQuantity: true,
+                    attributeAssignments: selectAssignments(true),
                     images: {
                         select: {
                             id: true,
@@ -320,7 +280,7 @@ const getProductDetail = async (productId) => {
     });
 
     return {
-        ...product,
+        ...withAttributes(product),
         glbUrl: product.glbUrl || null,
         aiProductCode: product.aiProductCode || null,
         webarUrl: process.env.WEBAR_BASE_URL || null,
@@ -337,6 +297,17 @@ const getProductDetail = async (productId) => {
         soldCount: soldStats._sum?.quantity || 0
     };
 };
+const getVariantDetail = async (variantId) => {
+    const variant = await prisma.productVariant.findFirst({
+        where: { id: variantId, product: { isActive: true } },
+        include: {
+            images: { orderBy: { displayOrder: 'asc' } },
+            attributeAssignments: selectAssignments(true)
+        }
+    })
+    if (!variant) throw notFound('Không tìm thấy phân loại sản phẩm đang kinh doanh')
+    return withAttributes(variant)
+}
 // 8.Dành cho admin và staff: Xem tất cả sản phẩm 
 const getProductsForAdmin = async (query) => {
     const { search, categoryId, isActive } = query
@@ -371,11 +342,13 @@ const getProductsForAdmin = async (query) => {
             skip,
             take: limit,
             include: {
+                attributeAssignments: selectAssignments(),
                 category: {
                     select: { id: true, name: true }
                 },
                 variants: {
                     include: {
+                        attributeAssignments: selectAssignments(),
                         images: {
                             orderBy: { displayOrder: 'asc' }
                         }
@@ -392,7 +365,7 @@ const getProductsForAdmin = async (query) => {
         total,
         totalPages: Math.ceil(total / limit),
         products: products.map(p => ({
-            ...p,
+            ...withAttributes(p),
             has3D: Boolean(p.glbUrl)
         }))
     }
@@ -407,5 +380,6 @@ module.exports = {
     updateVariantImage,
     getProducts,
     getProductDetail,
+    getVariantDetail,
     getProductsForAdmin
 }

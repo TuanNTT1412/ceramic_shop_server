@@ -1,0 +1,222 @@
+{
+  "imagePath": "/images/catalog-image-pending.png",
+  "categories": {
+    "hoa": {
+      "name": "Bình Hoa & Lộc Bình Phong Thủy",
+      "reuse": true
+    },
+    "tra": {
+      "name": "Ấm trà, cốc & ly gốm",
+      "description": "Bộ trà, tách, cốc và ly gốm."
+    },
+    "an": {
+      "name": "Gốm bàn ăn",
+      "description": "Bát, đĩa, khay và phụ kiện bàn ăn."
+    },
+    "chau": {
+      "name": "Chậu cây gốm",
+      "description": "Chậu trồng cây, với hoặc không kèm đĩa lót."
+    },
+    "trang-tri": {
+      "name": "Gốm trang trí & phụ kiện",
+      "description": "Tượng, đồ trưng bày và phụ kiện gốm cho không gian sống."
+    }
+  },
+  "products": [
+    {"key":"binh-ong-som","name":"Bình hoa Ống Sớm","category":"hoa","description":"Thân trụ hẹp, hợp cắm vài cành dài trên kệ hoặc bàn nhỏ.","widthCm":12,"heightCm":27,"depthCm":12,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["FLOWER_ARRANGEMENT"],"SPACE":["LIVING_ROOM"],"TECHNIQUE":["WHEEL_THROWING"]},
+      "variants": [
+        {"key":"v1","variantName":"Trụ trắng bóng","price":325000,"stockQuantity":15,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["CYLINDER"]}},
+        {"key":"v2","variantName":"Trụ nâu bóng","price":345000,"stockQuantity":8,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["BROWN"],"COLOR":["BROWN"],"FINISH":["GLOSSY"],"SHAPE":["CYLINDER"]}}
+      ]
+    },
+    {"key":"binh-vai-tron","name":"Bình hoa Vai Tròn","category":"hoa","description":"Vai nở, miệng vừa cho bó hoa thân mềm; dáng đứng cân trên mặt bàn.","widthCm":19,"heightCm":23,"depthCm":19,"attributes":{"STYLE":["CLASSIC"],"USAGE":["FLOWER_ARRANGEMENT"],"SPACE":["LIVING_ROOM"],"OCCASION":["HOUSEWARMING"],"TECHNIQUE":["WHEEL_THROWING"]},
+      "variants": [
+        {"key":"v1","variantName":"Men ngọc xanh bóng","price":490000,"stockQuantity":6,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["MEN_NGOC"],"COLOR":["GREEN"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}},
+        {"key":"v2","variantName":"Men rạn trắng bóng","price":520000,"stockQuantity":0,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["CRACKLE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"lo-co-giot","name":"Lọ hoa Cổ Giọt","category":"hoa","description":"Bụng gọn và cổ dài thu hẹp, hợp một cành điểm trên bàn làm việc.","widthCm":11,"heightCm":20,"depthCm":11,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["FLOWER_ARRANGEMENT"],"SPACE":["WORK_DESK"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ trắng bóng","price":235000,"stockQuantity":18,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["TAPERED"]}}
+      ]
+    },
+    {"key":"binh-vom-thap","name":"Bình hoa Vòm Thấp","category":"hoa","description":"Thân tròn thấp cho bố cục hoa ngang, giữ tầm nhìn qua bàn ăn.","widthCm":23,"heightCm":16,"depthCm":23,"attributes":{"STYLE":["MODERN"],"USAGE":["FLOWER_ARRANGEMENT"],"SPACE":["DINING_ROOM"],"TECHNIQUE":["WHEEL_THROWING"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware xanh lam mờ","price":560000,"stockQuantity":7,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["OCEAN_BLUE"],"FINISH":["MATTE"],"SHAPE":["ROUND"]}},
+        {"key":"v2","variantName":"Stoneware nâu bóng","price":530000,"stockQuantity":4,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["BROWN"],"COLOR":["BROWN"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"lo-vai-gay","name":"Lọ hoa Vai Gãy","category":"hoa","description":"Thân dáng vò, vai chuyển bậc và cổ ngắn; có thể đặt riêng làm điểm nhấn.","widthCm":15,"heightCm":28,"depthCm":15,"attributes":{"STYLE":["INDOCHINE"],"USAGE":["DECORATION","FLOWER_ARRANGEMENT"],"SPACE":["LIVING_ROOM"],"OCCASION":["HOUSEWARMING"]},
+      "variants": [
+        {"key":"v1","variantName":"Men lam xanh trên nền trắng","price":685000,"stockQuantity":5,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["MEN_LAM"],"COLOR":["OCEAN_BLUE","WHITE"],"FINISH":["GLOSSY"],"SHAPE":["JAR"]}},
+        {"key":"v2","variantName":"Sứ men rạn trắng","price":620000,"stockQuantity":3,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["CRACKLE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["JAR"]}}
+      ]
+    },
+    {"key":"lo-nep-nho","name":"Lọ hoa Nếp Nhỏ","category":"hoa","description":"Thân đất nung không men có nếp dọc, dành cho hoa khô; không dùng chứa nước.","widthCm":8,"heightCm":13,"depthCm":8,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["DECORATION"],"SPACE":["WORK_DESK"],"TECHNIQUE":["HANDBUILDING"]},
+      "variants": [
+        {"key":"v1","variantName":"Đất nung nâu mờ","price":145000,"stockQuantity":20,"attributes":{"CERAMIC_TYPE":["EARTHENWARE"],"COLOR":["BROWN"],"FINISH":["MATTE"],"SHAPE":["TAPERED"]}}
+      ]
+    },
+    {"key":"tra-hien","name":"Bộ trà Hiên Nhà","category":"tra","description":"Một ấm và bốn chén nhỏ cho bàn trà; kích thước ghi theo ấm, gồm cả quai và vòi.","widthCm":17,"heightCm":10,"depthCm":11,"attributes":{"STYLE":["CLASSIC"],"USAGE":["TEA_DRINKING"],"SPACE":["LIVING_ROOM"],"OCCASION":["HOUSEWARMING"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware men nâu bóng","price":740000,"stockQuantity":9,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["BROWN"],"COLOR":["BROWN"],"FINISH":["GLOSSY"]}},
+        {"key":"v2","variantName":"Stoneware men ngọc xanh bóng","price":790000,"stockQuantity":5,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["MEN_NGOC"],"COLOR":["GREEN"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"tra-vien","name":"Bộ trà Viền Lam","category":"tra","description":"Một ấm và sáu chén, thân sứ trang trí viền lam; kích thước ghi theo ấm.","widthCm":19,"heightCm":12,"depthCm":12,"attributes":{"STYLE":["INDOCHINE"],"USAGE":["TEA_DRINKING"],"SPACE":["LIVING_ROOM"],"OCCASION":["HOUSEWARMING"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ nền trắng viền lam","price":1080000,"stockQuantity":4,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["MEN_LAM"],"COLOR":["OCEAN_BLUE","WHITE"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"tra-tinh","name":"Bộ trà Tĩnh","category":"tra","description":"Một ấm thân thấp và hai chén cho bàn trà nhỏ; kích thước ghi theo ấm.","widthCm":16,"heightCm":9,"depthCm":11,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["TEA_DRINKING"],"SPACE":["LIVING_ROOM"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware đen mờ","price":610000,"stockQuantity":8,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["BLACK"],"FINISH":["MATTE"]}},
+        {"key":"v2","variantName":"Stoneware xanh lam mờ","price":620000,"stockQuantity":0,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["OCEAN_BLUE"],"FINISH":["MATTE"]}}
+      ]
+    },
+    {"key":"tra-may","name":"Bộ trà Mây Nhẹ","category":"tra","description":"Một ấm và bốn chén thành mảnh; kích thước ghi theo ấm.","widthCm":18,"heightCm":11,"depthCm":11,"attributes":{"STYLE":["CLASSIC"],"USAGE":["TEA_DRINKING"],"SPACE":["LIVING_ROOM"],"OCCASION":["BIRTHDAY"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ xương trắng bóng","price":1290000,"stockQuantity":3,"attributes":{"CERAMIC_TYPE":["BONE_CHINA"],"MATERIAL":["BONE_ASH"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"tra-diem","name":"Bộ trà Điểm Men","category":"tra","description":"Một ấm và bốn chén đồng tông; kích thước ghi theo ấm, gồm cả quai và vòi.","widthCm":20,"heightCm":11,"depthCm":13,"attributes":{"STYLE":["MODERN"],"USAGE":["TEA_DRINKING"],"SPACE":["LIVING_ROOM"],"OCCASION":["HOUSEWARMING"]},
+      "variants": [
+        {"key":"v1","variantName":"Men hỏa biến lam nâu bóng","price":945000,"stockQuantity":5,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["REACTIVE_FIRING"],"COLOR":["OCEAN_BLUE","BROWN"],"FINISH":["GLOSSY"]}},
+        {"key":"v2","variantName":"Men nâu bóng","price":860000,"stockQuantity":7,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["BROWN"],"COLOR":["BROWN"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"coc-quai-cau","name":"Cốc Quai Cầu","category":"tra","description":"Cốc thân trụ có quai vòng rộng, dáng đứng gọn cho góc làm việc.","widthCm":12,"heightCm":9,"depthCm":8.5,"attributes":{"STYLE":["MODERN"],"USAGE":["DINING"],"SPACE":["WORK_DESK"],"OCCASION":["EVERYDAY_USE"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware trắng bóng","price":145000,"stockQuantity":24,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["CYLINDER"]}},
+        {"key":"v2","variantName":"Stoneware xanh lam mờ","price":165000,"stockQuantity":12,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["OCEAN_BLUE"],"FINISH":["MATTE"],"SHAPE":["CYLINDER"]}}
+      ]
+    },
+    {"key":"ly-khong-quai","name":"Ly Không Quai Mặt Trời","category":"tra","description":"Ly thuôn nhẹ về đáy, phù hợp với cách bày bàn ăn giản dị.","widthCm":8,"heightCm":9,"depthCm":8,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["DINING"],"SPACE":["DINING_ROOM"],"OCCASION":["EVERYDAY_USE"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware vàng mờ","price":115000,"stockQuantity":22,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["YELLOW"],"FINISH":["MATTE"],"SHAPE":["TAPERED"]}},
+        {"key":"v2","variantName":"Stoneware nâu bóng","price":110000,"stockQuantity":9,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["BROWN"],"COLOR":["BROWN"],"FINISH":["GLOSSY"],"SHAPE":["TAPERED"]}}
+      ]
+    },
+    {"key":"tach-thanh-mong","name":"Tách Trà Thành Mỏng","category":"tra","description":"Tách sứ xương có quai nhỏ và miệng mở, thích hợp bày trong khay trà cá nhân.","widthCm":10,"heightCm":6.5,"depthCm":7.5,"attributes":{"STYLE":["CLASSIC"],"USAGE":["TEA_DRINKING"],"SPACE":["LIVING_ROOM"],"OCCASION":["BIRTHDAY"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ xương trắng bóng","price":225000,"stockQuantity":11,"attributes":{"CERAMIC_TYPE":["BONE_CHINA"],"MATERIAL":["BONE_ASH"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"coc-goc-doc","name":"Cốc Trà Chân Thấp","category":"tra","description":"Cốc trà không quai, thân trụ thấp và đế thu nhẹ; dùng bày cùng ấm nhỏ.","widthCm":8,"heightCm":8,"depthCm":8,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["TEA_DRINKING"],"SPACE":["WORK_DESK"],"TECHNIQUE":["WHEEL_THROWING"]},
+      "variants": [
+        {"key":"v1","variantName":"Men ngọc xanh bóng","price":175000,"stockQuantity":10,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["MEN_NGOC"],"COLOR":["GREEN"],"FINISH":["GLOSSY"],"SHAPE":["CYLINDER"]}},
+        {"key":"v2","variantName":"Men hỏa biến lam nâu bóng","price":205000,"stockQuantity":6,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["REACTIVE_FIRING"],"COLOR":["OCEAN_BLUE","BROWN"],"FINISH":["GLOSSY"],"SHAPE":["CYLINDER"]}}
+      ]
+    },
+    {"key":"ly-soc-lam","name":"Ly Quai Sọc Lam","category":"tra","description":"Ly sứ quai chữ D, các nét lam dọc thân tạo nhịp trên nền trắng.","widthCm":11,"heightCm":10,"depthCm":8,"attributes":{"STYLE":["INDOCHINE"],"USAGE":["DINING"],"SPACE":["DINING_ROOM"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ nền trắng sọc lam","price":148000,"stockQuantity":14,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["MEN_LAM"],"COLOR":["OCEAN_BLUE","WHITE"],"FINISH":["GLOSSY"],"SHAPE":["CYLINDER"]}}
+      ]
+    },
+    {"key":"bat-com-vom","name":"Bát Cơm Vòm","category":"an","description":"Bát tròn miệng mở vừa, chân đế thấp để xếp gọn giữa các bữa ăn.","widthCm":11.5,"heightCm":5.8,"depthCm":11.5,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["DINING"],"SPACE":["DINING_ROOM"],"OCCASION":["EVERYDAY_USE"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ trắng bóng","price":49000,"stockQuantity":44,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}},
+        {"key":"v2","variantName":"Stoneware men nâu bóng","price":69000,"stockQuantity":26,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["BROWN"],"COLOR":["BROWN"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"dia-com-noi","name":"Đĩa Cơm Viền Nổi","category":"an","description":"Lòng đĩa hơi sâu và gờ thấp quanh mép giúp phân biệt phần bày món.","widthCm":23,"heightCm":3,"depthCm":23,"attributes":{"STYLE":["MODERN"],"USAGE":["DINING"],"SPACE":["DINING_ROOM"],"OCCASION":["EVERYDAY_USE"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware trắng bóng","price":118000,"stockQuantity":21,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}},
+        {"key":"v2","variantName":"Stoneware đen mờ","price":139000,"stockQuantity":8,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["BLACK"],"FINISH":["MATTE"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"bat-mi-rong","name":"Bát Mì Miệng Rộng","category":"an","description":"Bát lòng sâu, miệng loe và đáy tròn, phù hợp để bày món nước.","widthCm":18,"heightCm":8,"depthCm":18,"attributes":{"STYLE":["MODERN"],"USAGE":["DINING"],"SPACE":["DINING_ROOM"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware xanh lam mờ","price":188000,"stockQuantity":17,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["OCEAN_BLUE"],"FINISH":["MATTE"],"SHAPE":["TAPERED"]}},
+        {"key":"v2","variantName":"Men ngọc xanh bóng","price":205000,"stockQuantity":9,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["MEN_NGOC"],"COLOR":["GREEN"],"FINISH":["GLOSSY"],"SHAPE":["TAPERED"]}}
+      ]
+    },
+    {"key":"dia-ca-bau","name":"Đĩa Bầu Dài","category":"an","description":"Mặt đĩa ô van dành cho món nguyên miếng; mép nâng nhẹ ở hai đầu.","widthCm":30,"heightCm":3,"depthCm":17,"attributes":{"STYLE":["CLASSIC"],"USAGE":["DINING"],"SPACE":["DINING_ROOM"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ trắng bóng","price":164000,"stockQuantity":20,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"chen-cham-canh","name":"Chén Chấm Bốn Cạnh","category":"an","description":"Chén nhỏ thân vuông bo góc, dễ bố trí cạnh đĩa cá nhân.","widthCm":8,"heightCm":3,"depthCm":8,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["DINING"],"OCCASION":["EVERYDAY_USE"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ trắng bóng","price":36000,"stockQuantity":36,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"dia-trang-mieng","name":"Đĩa Tráng Miệng Viền Lam","category":"an","description":"Đĩa tròn nhỏ có dải lam ở mép, dùng bày một phần tráng miệng.","widthCm":17,"heightCm":2.2,"depthCm":17,"attributes":{"STYLE":["INDOCHINE"],"USAGE":["DINING"],"SPACE":["DINING_ROOM"],"OCCASION":["BIRTHDAY"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ nền trắng viền lam","price":99000,"stockQuantity":15,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["MEN_LAM"],"COLOR":["OCEAN_BLUE","WHITE"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"chau-non","name":"Chậu Cây Nón Thấp","category":"chau","description":"Chậu đáy thuôn, có lỗ thoát nước, dùng cho cây nhỏ; không kèm đĩa lót.","widthCm":14,"heightCm":12,"depthCm":14,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["DECORATION"],"SPACE":["WORK_DESK"]},
+      "variants": [
+        {"key":"v1","variantName":"Đất nung nâu mờ","price":115000,"stockQuantity":20,"attributes":{"CERAMIC_TYPE":["EARTHENWARE"],"COLOR":["BROWN"],"FINISH":["MATTE"],"SHAPE":["TAPERED"]}}
+      ]
+    },
+    {"key":"chau-tru","name":"Chậu Cây Trụ Gọn","category":"chau","description":"Chậu thân trụ có lỗ thoát nước và đĩa lót cùng màu cho góc trong nhà.","widthCm":16,"heightCm":16,"depthCm":16,"attributes":{"STYLE":["MODERN"],"USAGE":["DECORATION"],"SPACE":["LIVING_ROOM"],"OCCASION":["HOUSEWARMING"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware đen mờ","price":265000,"stockQuantity":10,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["BLACK"],"FINISH":["MATTE"],"SHAPE":["CYLINDER"]}},
+        {"key":"v2","variantName":"Stoneware trắng bóng","price":245000,"stockQuantity":16,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["CYLINDER"]}}
+      ]
+    },
+    {"key":"chau-ban","name":"Chậu Cây Bàn Nhỏ","category":"chau","description":"Chậu tròn thấp kèm đĩa lót, thích hợp đặt một cây nhỏ cạnh cửa sổ hoặc trên bàn.","widthCm":10,"heightCm":8,"depthCm":10,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["DECORATION"],"SPACE":["WORK_DESK"],"OCCASION":["BIRTHDAY"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware vàng mờ","price":155000,"stockQuantity":13,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["YELLOW"],"FINISH":["MATTE"],"SHAPE":["ROUND"]}},
+        {"key":"v2","variantName":"Stoneware xanh lam mờ","price":165000,"stockQuantity":9,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["OCEAN_BLUE"],"FINISH":["MATTE"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"chau-thanh","name":"Chậu Cây Thành Dày","category":"chau","description":"Chậu miệng rộng, thành dày và chân thấp; đáy có lỗ thoát nước.","widthCm":25,"heightCm":22,"depthCm":25,"attributes":{"USAGE":["DECORATION"],"SPACE":["LIVING_ROOM"]},
+      "variants": [
+        {"key":"v1","variantName":"Đất nung nâu mờ","price":340000,"stockQuantity":5,"attributes":{"CERAMIC_TYPE":["EARTHENWARE"],"COLOR":["BROWN"],"FINISH":["MATTE"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"tuong-chim","name":"Tượng Chim Đậu","category":"trang-tri","description":"Tượng chim thân thấp với đế phẳng để đặt trên kệ; các nét tạo hình giản lược.","widthCm":15,"heightCm":13,"depthCm":8,"attributes":{"STYLE":["MODERN"],"USAGE":["DECORATION"],"SPACE":["LIVING_ROOM"],"OCCASION":["HOUSEWARMING"],"TECHNIQUE":["HANDBUILDING"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware đen mờ","price":375000,"stockQuantity":8,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["BLACK"],"FINISH":["MATTE"]}},
+        {"key":"v2","variantName":"Men hỏa biến lam nâu bóng","price":430000,"stockQuantity":4,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["REACTIVE_FIRING"],"COLOR":["OCEAN_BLUE","BROWN"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"tuong-meo","name":"Tượng Mèo Cuộn","category":"trang-tri","description":"Tượng mèo nằm cuộn, dáng thấp vừa kệ sách hoặc góc bàn.","widthCm":12,"heightCm":9,"depthCm":11,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["DECORATION"],"SPACE":["WORK_DESK"],"OCCASION":["BIRTHDAY"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ trắng bóng","price":260000,"stockQuantity":11,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}},
+        {"key":"v2","variantName":"Stoneware nâu bóng","price":295000,"stockQuantity":6,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["BROWN"],"COLOR":["BROWN"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"dia-trung-bay","name":"Đĩa Trưng Bày Vân Rạn","category":"trang-tri","description":"Đĩa tròn trang trí để bày trên giá đỡ phù hợp; không bán kèm chân đỡ.","widthCm":26,"heightCm":4,"depthCm":26,"attributes":{"STYLE":["CLASSIC"],"USAGE":["DECORATION"],"SPACE":["LIVING_ROOM"],"OCCASION":["HOUSEWARMING"]},
+      "variants": [
+        {"key":"v1","variantName":"Men rạn trắng bóng","price":535000,"stockQuantity":3,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["CRACKLE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"tuong-doi","name":"Tượng Đôi Khối Cung","category":"trang-tri","description":"Hai khối vòng cung bán theo bộ; kích thước ghi theo cách xếp cạnh nhau như một cụm.","widthCm":23,"heightCm":26,"depthCm":8,"attributes":{"STYLE":["MODERN"],"USAGE":["DECORATION"],"SPACE":["LIVING_ROOM"],"OCCASION":["HOUSEWARMING"],"TECHNIQUE":["HANDBUILDING"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware đen mờ","price":690000,"stockQuantity":4,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["BLACK"],"FINISH":["MATTE"]}},
+        {"key":"v2","variantName":"Stoneware vàng mờ","price":670000,"stockQuantity":0,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["YELLOW"],"FINISH":["MATTE"]}}
+      ]
+    },
+    {"key":"hu-trung","name":"Hũ Trưng Bày Cổ Ngắn","category":"trang-tri","description":"Hũ dáng vò có nắp đặt, dùng làm điểm nhấn trên tủ; không có cơ chế làm kín.","widthCm":18,"heightCm":24,"depthCm":18,"attributes":{"STYLE":["INDOCHINE"],"USAGE":["DECORATION"],"SPACE":["LIVING_ROOM"],"TECHNIQUE":["WHEEL_THROWING"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ nền trắng họa tiết lam","price":650000,"stockQuantity":7,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["MEN_LAM"],"COLOR":["OCEAN_BLUE","WHITE"],"FINISH":["GLOSSY"],"SHAPE":["JAR"]}}
+      ]
+    },
+    {"key":"khay-chia","name":"Khay Bàn Ăn Hai Ngăn","category":"an","description":"Khay bo góc có vách ngăn thấp cho hai món ăn kèm trên cùng bàn.","widthCm":24,"heightCm":3,"depthCm":13,"attributes":{"STYLE":["MODERN"],"USAGE":["DINING"],"SPACE":["DINING_ROOM"]},
+      "variants": [
+        {"key":"v1","variantName":"Sứ trắng bóng","price":179000,"stockQuantity":18,"attributes":{"CERAMIC_TYPE":["PORCELAIN"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"]}},
+        {"key":"v2","variantName":"Stoneware nâu bóng","price":205000,"stockQuantity":10,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["BROWN"],"COLOR":["BROWN"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"gia-muong","name":"Gác Muỗng Mặt Cong","category":"an","description":"Gác muỗng dạng lòng cong giúp giữ đầu muỗng tách khỏi mặt bàn.","widthCm":11,"heightCm":2.5,"depthCm":5,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["DINING"],"SPACE":["DINING_ROOM"],"OCCASION":["EVERYDAY_USE"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware xanh ngọc bóng","price":59000,"stockQuantity":25,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["MEN_NGOC"],"COLOR":["GREEN"],"FINISH":["GLOSSY"]}}
+      ]
+    },
+    {"key":"hop-vat-nho","name":"Hộp Gốm Đựng Vật Nhỏ","category":"trang-tri","description":"Hộp tròn có nắp đặt cho phụ kiện nhỏ, vừa góc bàn hoặc kệ đầu giường.","widthCm":12,"heightCm":7,"depthCm":12,"attributes":{"STYLE":["MINIMALIST"],"USAGE":["DECORATION"],"SPACE":["WORK_DESK"],"OCCASION":["BIRTHDAY"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware trắng bóng","price":195000,"stockQuantity":12,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"GLAZE":["WHITE"],"COLOR":["WHITE"],"FINISH":["GLOSSY"],"SHAPE":["ROUND"]}},
+        {"key":"v2","variantName":"Stoneware xanh lam mờ","price":215000,"stockQuantity":7,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["OCEAN_BLUE"],"FINISH":["MATTE"],"SHAPE":["ROUND"]}}
+      ]
+    },
+    {"key":"ong-cam-but","name":"Ống Gốm Cắm Bút","category":"trang-tri","description":"Ống trụ đáy kín, lòng sâu vừa để gom bút và thước ngắn trên bàn.","widthCm":9,"heightCm":12,"depthCm":9,"attributes":{"STYLE":["MODERN"],"SPACE":["WORK_DESK"],"OCCASION":["EVERYDAY_USE"]},
+      "variants": [
+        {"key":"v1","variantName":"Stoneware men đỏ bóng","price":169000,"stockQuantity":9,"attributes":{"CERAMIC_TYPE":["STONEWARE"],"MATERIAL":["STONEWARE_CLAY"],"COLOR":["RED"],"FINISH":["GLOSSY"],"SHAPE":["CYLINDER"]}}
+      ]
+    }
+  ]
+}

@@ -1,15 +1,18 @@
 const prisma = require('../../config/db');
+const { recordCatalogChange } = require('../product/product-outbox');
 
-// 1. Create a new category
-const createCategory    = async (data) => {
-    const existing = await prisma.category.findUnique({ where: { name: data.name } });
-    if (existing) {
-        const error = new Error('Tên danh mục đã tồn tại');
-        error.status = 409;
+const createCategory = async (data) => {
+    try {
+        return await prisma.$transaction(async tx => {
+            const category = await tx.category.create({ data });
+            await recordCatalogChange(tx, 'category', category.id);
+            return category;
+        });
+    } catch (error) {
+        if (error.code === 'P2002') throw Object.assign(new Error('Tên danh mục đã tồn tại'), { status: 409 });
         throw error;
     }
-    return await prisma.category.create({ data });
-}
+};
 
 // 2. Get all categories
 const getCategories = async () => {
@@ -41,19 +44,24 @@ const getCategoryDetail = async (id) => {
     return category;
 };
 
-// 4. Update a category by ID
-const updateCategory = async (id, data) => {
-    await getCategoryDetail(id); // Check if category exists
-    return await prisma.category.update({
-        where: { id },
-        data
-    });
+async function lockCategory(tx, id) {
+    const [category] = await tx.$queryRaw`SELECT id, name FROM "Category" WHERE id = ${id} FOR UPDATE`;
+    if (!category) throw Object.assign(new Error('Danh mục không tồn tại'), { status: 404 });
+    return category;
 }
 
+// 4. Update a category by ID
+const updateCategory = (id, data) => prisma.$transaction(async tx => {
+    const before = await lockCategory(tx, id);
+    const category = await tx.category.update({ where: { id }, data });
+    if (category.name !== before.name) await recordCatalogChange(tx, 'category', id);
+    return category;
+});
+
 // 5. Delete a category by ID with Referential Integrity Constraint
-const deleteCategory = async (id) => {
-    const category = await getCategoryDetail(id);
-    const productsCount = category._count?.products || 0;
+const deleteCategory = (id) => prisma.$transaction(async tx => {
+    const category = await lockCategory(tx, id);
+    const productsCount = await tx.product.count({ where: { categoryId: id } });
     if (productsCount > 0) {
         const error = new Error(
             `Không thể xóa danh mục "${category.name}" vì đang có ${productsCount} sản phẩm liên kết. Vui lòng chuyển hoặc xóa sản phẩm trước.`
@@ -61,6 +69,8 @@ const deleteCategory = async (id) => {
         error.status = 400;
         throw error;
     }
-    return await prisma.category.delete({ where: { id } });
-}
+    const deleted = await tx.category.delete({ where: { id } });
+    await recordCatalogChange(tx, 'category', id);
+    return deleted;
+});
 module.exports = { createCategory, getCategories, getCategoryDetail, updateCategory, deleteCategory };

@@ -57,4 +57,7 @@ $env:OUTBOX_WORKER_ENABLED = 'true'
 .\.venv-embedding\Scripts\python.exe -m pipelines.product_graph.worker --scope all
 ~~~
 
-FastAPI dùng `requirements-embedding.txt` và cấu hình từ `.env`. `CHATBOT_INTERNAL_SECRET` phải giống trong hai project. Generation mặc định dùng Nemotron 3 Ultra, Intent dùng Nemotron 3 Nano Omni. GTE dùng cache của pipeline hiện tại. API khởi động độc lập với Outbox Worker.
+FastAPI dùng `requirements-embedding.txt` và cấu hình từ `.env`. `CHATBOT_INTERNAL_SECRET` phải giống trong hai project. Provider mặc định là Groq với `openai/gpt-oss-120b`. Chỉ đặt `GROQ_API_KEY` phía Python. `GET /chat/models` liệt kê model generation của provider đang hoạt động. Khi đổi provider, mở hội thoại cũ và chọn một model đang khả dụng bằng PATCH. Lịch sử và state hội thoại được giữ nguyên.
+
+`CHAT_INVALID_MODEL` (400) yêu cầu chọn model khả dụng trước khi gửi. Lỗi AI gồm `CHATBOT_NOT_CONFIGURED`, `CHATBOT_PROVIDER_AUTH_FAILED`, `CHATBOT_RATE_LIMITED`, `CHATBOT_MODEL_UNAVAILABLE` (503), `CHATBOT_TIMEOUT` (504) và `CHATBOT_UNAVAILABLE` hoặc `CHATBOT_GENERATION_FAILED` (502).
+Lỗi giới hạn token trả `CHATBOT_INPUT_TOO_LARGE` (400) hoặc `CHATBOT_OUTPUT_TRUNCATED` (422). HTTP 503 từ Groq trả `CHATBOT_BUSY`.
